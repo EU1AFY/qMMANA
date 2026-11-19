@@ -1,0 +1,19 @@
+S01 two dipoles horizontal stack
+*
+14.15
+*** Wires ***
+1,2,1,5,0,0
+-5.1,0,0,5.1,0,0,0.001,20
+*** Sources ***
+1,0
+w1c,0,10
+*** Loads ***
+0,1
+*** Segmentation ***
+400,40,2,1
+*** Environment ***
+0,0,0,50,120,60,0
+### Comments ###
+Two parallel X-directed copies are shifted along Y by the legacy Stack operation.
+StackHW=5 m; V=1; StackVT=0; each expanded feed is divided by H*V.
+The copies are separated by 5 metres and do not overlap.

@@ -1,0 +1,18 @@
+D02 dipole automatic uniform
+*
+14.15
+*** Wires ***
+1
+0,-5.1,0,0,5.1,0,0.001,0
+*** Sources ***
+1,0
+w1c,0,10
+*** Loads ***
+0,1
+*** Segmentation ***
+400,40,2,1
+*** Environment ***
+0,0,0,50,120,60,0
+### Comments ###
+SEG=0 selects automatic uniform segmentation.
+Compare each model only to its own captured result; segment counts may differ.

@@ -1,0 +1,19 @@
+LD02 shortened dipole complex load
+*
+14.15
+*** Wires ***
+1
+0,-3,0,0,3,0,0.001,20
+*** Sources ***
+1,0
+w1c,0,10
+*** Loads ***
+1,1
+w1c,1,2,150
+*** Segmentation ***
+400,40,2,1
+*** Environment ***
+0,0,0,50,120,60,0
+### Comments ###
+Load type 1 at w1c: R=2 ohm, X=+150 ohm.
+This load is not claimed equivalent to LD01.

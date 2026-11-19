@@ -1,0 +1,18 @@
+G01 horizontal dipole real ground
+*
+14.15
+*** Wires ***
+1
+0,-5.1,0,0,5.1,0,0.001,20
+*** Sources ***
+1,0
+w1c,0,10
+*** Loads ***
+0,1
+*** Segmentation ***
+400,40,2,1
+*** Environment ***
+2,10,0,50,120,60,0
+### Comments ###
+Geometry is raised by the environment height of 10 metres.
+Real-ground medium comes from baseline_profile.ini, not this file.

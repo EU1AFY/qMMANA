@@ -1,0 +1,8 @@
+#pragma once
+
+namespace qmmana
+{
+
+inline constexpr char version[] = "@PROJECT_VERSION@";
+
+} // namespace qmmana

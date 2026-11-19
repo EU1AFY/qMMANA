@@ -1,0 +1,22 @@
+E03 composite wire dipole
+*
+14.15
+*** Wires ***
+1
+0,-5.1,0,0,5.1,0,-0.001,-1
+*** Sources ***
+1,0
+w1c,0,10
+*** Loads ***
+0,1
+*** Segmentation ***
+400,40,2,1
+*** Environment ***
+0,0,0,50,120,60,0
+$$$ Composite wires $$$
+1
+-0.001,0,2,0.002,4.1,0.001
+### Comments ###
+Negative wire radius selects composite definition RR=-0.001, Type=0.
+Central section length 2 m, radius 2 mm; outer section radius 1 mm.
+AdjPdef normalizes the last length to its legacy remainder sentinel.

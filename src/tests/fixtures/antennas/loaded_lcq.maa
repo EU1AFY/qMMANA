@@ -1,0 +1,19 @@
+LD01 shortened dipole LCQ load
+*
+14.15
+*** Wires ***
+1
+0,-3,0,0,3,0,0.001,20
+*** Sources ***
+1,0
+w1c,0,10
+*** Loads ***
+1,1
+w1c,0,5,0,200
+*** Segmentation ***
+400,40,2,1
+*** Environment ***
+0,0,0,50,120,60,0
+### Comments ###
+Load type 0 at w1c: L=5 uH, C=0 pF, Q=200.
+Resonance or matching is not asserted before capturing original results.

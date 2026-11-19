@@ -1,0 +1,317 @@
+qMMANA 1.0.0 — сборка и запуск
+
+Сборка создаёт файлы в build/<имя пресета>/bin. В Windows графическое приложение
+называется qmmana.exe, в Linux — qmmana_gui. Консольная программа — qmmana_cli.exe
+в Windows и qmmana_cli в Linux. Начинайте в корне репозитория.
+Для работы с пресетами CMake и CTest перейдите в каталог src.
+
+Требования
+
+- CMake 3.24 или новее, Ninja и компилятор C++20 с поддержкой std::span
+  и std::from_chars для чисел с плавающей точкой.
+- Для интерфейса нужен Qt 6.2 или новее с модулями Widgets и PrintSupport.
+- Для тестов нужны Python 3.8 или новее и GoogleTest. Исходники GoogleTest
+  и SLEEF входят в репозиторий. Скрипты Windows собирают их в build/deps.
+
+Windows x64: сборка и запуск
+
+Установите Visual Studio с компонентами «Разработка классических приложений на C++»,
+Windows SDK, CMake и Ninja. Выберите комплект Qt для MSVC x64. В cmd.exe задайте
+путь к своему комплекту Qt (каталог с bin, lib и plugins):
+
+  set "QT_ROOT=C:\Qt\6.8.3\msvc2022_64"
+  set "Qt6_DIR=%QT_ROOT%\lib\cmake\Qt6"
+  set "PATH=%QT_ROOT%\bin;%PATH%"
+
+Для обычного запуска соберите Release. Скрипт найдёт MSVC через vswhere,
+подготовит SLEEF и соберёт приложение и CLI:
+
+  build_gui.bat gui-release
+  build\gui-release\bin\qmmana.exe
+  build\gui-release\bin\qmmana_cli.exe --version
+
+Для отладки установите Python 3.8 или новее и комплект Qt с отладочными библиотеками.
+В том же окне cmd.exe выполните:
+
+  build_gui.bat
+  run_gui.bat
+
+Скрипт без аргументов настраивает gui-tests-debug, подготавливает GoogleTest
+и собирает цель qmmana_gui. Скрипт run_gui.bat запускает именно эту сборку.
+Если комплект Qt перемещён, задайте QMMANA_QT_ROOT равным новому пути.
+Сборка остальных целей и запуск CTest описаны ниже.
+
+Если при компиляции не хватает памяти, перед сборкой задайте
+set "CMAKE_BUILD_PARALLEL_LEVEL=3" или передайте --parallel 3 в cmake --build.
+
+Linux: сборка и запуск
+
+Пример для Ubuntu 24.04:
+
+  sudo apt update
+  sudo apt install build-essential cmake ninja-build qt6-base-dev
+  cd src
+  cmake --preset gui-release
+  cmake --build --preset gui-release --target qmmana_gui
+  ../build/gui-release/bin/qmmana_gui
+
+Для сборки CLI вместе с интерфейсом выполните cmake --build --preset gui-release
+без выбора цели. Для тестов установите также libgtest-dev и python3.
+
+Пресеты и ручная настройка CMake
+
+Далее выполняйте команды из src. В Windows используйте x64 Developer Command
+Prompt для Visual Studio. Список доступных пресетов: cmake --list-presets=all.
+
+  headless-debug, headless-release   ядро, ввод-вывод и CLI
+  gui-debug, gui-release             приложение Qt и CLI
+  tests-debug                        CLI и тесты ядра, ввода-вывода и CLI
+  gui-tests-debug                    приложение Qt, CLI и все тесты
+
+В каждом случае сначала выполните cmake --preset с именем пресета, затем
+cmake --build --preset с тем же именем. Например, для отладки приложения:
+
+  cmake --preset gui-debug -DQt6_DIR="C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6"
+  cmake --build --preset gui-debug --target qmmana_gui
+
+Qt6_DIR указывает на каталог с Qt6Config.cmake. Вместо него можно передать
+префикс установки через CMAKE_PREFIX_PATH. Для постоянной настройки создайте
+src/local.cmake с собственным путём:
+
+  set(Qt6_DIR "C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6" CACHE PATH "Qt 6 kit" FORCE)
+
+После смены Qt или компилятора обновите кэш выбранного пресета, например
+cmake --fresh --preset gui-debug. При обновлении MSVC проверьте также кэш
+SLEEF в build/deps. Путь к прежнему cl.exe в этом кэше мешает сборке Release.
+
+Для сборки только библиотек qmmana_core и qmmana_io задайте при конфигурации
+-DQMMANA_BUILD_CLI=OFF -DQMMANA_BUILD_GUI=OFF -DBUILD_TESTING=OFF.
+Версию проекта задаёт project() в src/CMakeLists.txt. CMake формирует из неё
+заголовок qmmana/version.h и ресурс версии Windows для обоих EXE.
+
+Release с SLEEF и сборка CLI
+
+Для Windows x64 в Release по умолчанию включена статическая библиотека SLEEF.
+При ручной сборке из src подготовьте её перед настройкой gui-release или
+headless-release. Пример сборки CLI без Qt:
+
+  cmake -P cmake/PrepareSleef.cmake
+  cmake --preset headless-release
+  cmake --build --preset headless-release --target qmmana_cli
+  ..\build\headless-release\bin\qmmana_cli.exe --version
+
+Подготовка использует исходники из 3rdparty/sleef-3.9.0. Для своего пакета
+укажите -Dsleef_DIR с путём к его конфигурации CMake. Чтобы собрать CLI без SLEEF,
+используйте cmake --preset headless-release -DQMMANA_USE_SLEEF=OFF.
+Чтобы вернуть значение по умолчанию, передайте -UQMMANA_USE_SLEEF.
+В Linux команды для сборки CLI из src:
+
+  cmake --preset headless-release
+  cmake --build --preset headless-release --target qmmana_cli
+  ../build/headless-release/bin/qmmana_cli --version
+
+Тесты
+
+В Windows после build_gui.bat откройте x64 Developer Command Prompt в корне
+репозитория, задайте QT_ROOT, Qt6_DIR и PATH как в разделе Windows и выполните:
+
+  set "QT_PLUGIN_PATH=%QT_ROOT%\plugins"
+  cd src
+  cmake --build --preset gui-tests-debug
+  ctest --preset gui-tests-debug -L ui
+
+Если собираете тесты вручную, сначала выполните cmake --preset gui-tests-debug.
+Для установленного GoogleTest задайте -DGTest_DIR с путём к GTestConfig.cmake.
+Используйте тот же компилятор и разрядность, что и для приложения, и совместимую
+сборку GoogleTest (/MDd для MSVC Debug). Пример ручной настройки из src в Windows:
+
+  cmake -S 3rdparty/googletest -B ../build/gtest -G Ninja -DCMAKE_BUILD_TYPE=Debug -Dgtest_force_shared_crt=ON -DBUILD_GMOCK=OFF
+  cmake --build ../build/gtest
+  cmake --install ../build/gtest --prefix "%CD%\..\build\deps\gtest"
+  cmake --preset gui-tests-debug "-DCMAKE_PREFIX_PATH=%CD%\..\build\deps\gtest" "-DQt6_DIR=%Qt6_DIR%"
+  cmake --build --preset gui-tests-debug
+
+Для тестов без Qt после установки GoogleTest выполните из src:
+
+  cmake --preset tests-debug "-DCMAKE_PREFIX_PATH=%CD%\..\build\deps\gtest"
+  cmake --build --preset tests-debug
+  ctest --preset tests-debug
+
+CTest обнаруживает тесты при запуске (PRE_TEST). Метки для выборочной проверки:
+core, io, cli, ui и baseline. Для UI нужен плагин Qt offscreen. Сценарий
+ручной проверки окна описан в ui/GUI_WORKFLOW.txt.
+
+Модели ANT и контрольные расчёты
+
+Две проверки SolverFixtures и тест baseline.BasicCatalog читают исходные
+модели MMANA-GAL Basic из каталога ANT в корне репозитория, рядом с src.
+Если каталога нет, запустите остальные проверки из src. Для сборки без Qt
+замените gui-tests-debug на tests-debug:
+
+  ctest --preset gui-tests-debug -E "^(baseline[.]BasicCatalog|io[.]SolverFixtures[.]MatchesBasic)"
+
+Для полного прогона поместите каталог ANT с исходной структурой моделей
+и таблицами импедансов в корень репозитория и выполните из src:
+
+  ctest --preset gui-tests-debug
+
+Для проверки каталога на Release CLI отдельно от тестов Debug выполните
+следующие команды из src после сборки headless-release:
+
+  ctest --preset gui-tests-debug -E "^baseline[.]BasicCatalog$"
+  python -B tests/baseline/verify_basic_catalog.py --cli ../build/headless-release/bin/qmmana_cli.exe --antenna-root ../ANT
+
+Для Python можно указать внешний каталог через --antenna-root. Два теста
+SolverFixtures по-прежнему ищут файлы в ANT рядом с src. Скрипт сверяет
+контрольные суммы входных файлов и сравнивает расчёты с сохранёнными данными
+Basic в четыре потока. Подробности и допуски описаны в tests/baseline/README.txt.
+
+Контрольные примеры CLI из tests/fixtures можно проверить отдельно:
+
+  python -B tests/baseline/verify_stage4.py ../build/headless-release/bin/qmmana_cli.exe
+
+Для команд Python в Linux используйте python3 и путь к qmmana_cli без .exe.
+
+Переносимая сборка Windows x64
+
+После сборки gui-release выполните из корня репозитория в cmd.exe с тем же
+комплектом Qt. Для копирования DLL и плагинов нужен bin\windeployqt.exe.
+
+  set "QMMANA_QT_ROOT=%QT_ROOT%"
+  deploy_gui.bat gui-release build\portable-release
+
+Второй аргумент задаёт новый каталог. Запустите build\portable-release\qmmana.exe.
+Для создания ZIP из сборки gui-release выполните из корня репозитория:
+
+  powershell -NoProfile -File .\package_gui.ps1
+
+Скрипт сам вызывает deploy_gui.bat и записывает build\packages\qmmana-windows-x64.zip.
+Параметр -NoticesDirectory позволяет включить каталог с лицензиями и уведомлениями.
+Распакуйте архив целиком и запустите qmmana-windows-x64\qmmana.exe.
+Для проверки на чистой Windows откройте модель .maa, выполните расчёт,
+сохраните результат в .mab, откройте его и проверьте экспорт в PDF.
+
+Санитайзеры и CI
+
+В Linux доступны отдельные пресеты asan-ubsan и tsan. Первый проверяет ядро,
+ввод-вывод и CLI, второй выбирает тесты фоновых расчётов и отмены. Пример
+для Clang из src при наличии совместимого GoogleTest:
+
+  CXX=clang++ cmake --preset asan-ubsan
+  cmake --build --preset asan-ubsan
+  ctest --preset asan-ubsan
+
+Для ThreadSanitizer замените asan-ubsan на tsan во всех трёх командах.
+Конфигурации заданий CI и параметры ручного запуска находятся в
+.github/workflows/ci.yml относительно корня репозитория.
+
+Справка по CLI
+
+Примеры ниже выполняются из src после сборки headless-release. В Linux
+используйте qmmana_cli вместо qmmana_cli.exe. Список параметров и версия:
+
+  ../build/headless-release/bin/qmmana_cli.exe --help
+  ../build/headless-release/bin/qmmana_cli.exe --version
+  ../build/headless-release/bin/qmmana_cli.exe --swr 100 0
+  ../build/headless-release/bin/qmmana_cli.exe --swr 75 -30 75 -30
+
+Параметр --pulse-limit N задаёт максимальное число пульсов MININEC для
+--solve, --sweep и --optimize. Значение N должно быть целым и положительным.
+
+Расчёт КСВ по заданному импедансу
+
+  qmmana_cli --swr <R> <X> [<R0> <X0>]
+
+Все величины в омах. Опора по умолчанию 50+j0; у явной опоры нужны обе
+компоненты. Числа конечные, R>=0, R0>0; десятичный разделитель — точка,
+допускаются знак и экспонента. Строки вроде 50ohm, NaN/Inf и лишние аргументы
+отклоняются. Вывод числа не зависит от локали потока.
+
+Коды завершения: 0 — результат/справка; 2 — неверный ввод или отсутствующие
+данные; 3 — нечисленный результат из-за диапазона арифметики. NULLV=1e-99
+для компоненты нагрузки означает отсутствие данных. Короткое замыкание
+даёт прежнее ограниченное значение 99999.9, не бесконечное число.
+
+Функция ядра сохраняет арифметику оригинала и не является общим валидатором
+произвольных комплексных чисел; проверки пассивного домена находятся в CLI/GUI.
+Глобальное увеличение точности или fast-math в этом переносе не вводились.
+
+Расчёт модели .maa
+
+  ../build/headless-release/bin/qmmana_cli.exe --solve tests/fixtures/antennas/dipole_manual.maa
+  ../build/headless-release/bin/qmmana_cli.exe --solve tests/fixtures/antennas/dipole_manual.maa --pattern-step 1 --currents --far 90 0 --near-e 2 0 1 1
+
+Команда возвращает одну строку JSON. В ней указаны частота (МГц), R и X
+(Ом) для первого источника, КСВ, усиление (дБи), F/B (дБ), углы (градусы),
+суммарная принятая мощность (Вт) и число пульсов. Дополнительные параметры:
+
+- `--frequency MHz` задаёт рабочую частоту. По умолчанию берётся проектная.
+- `--pattern-step 1|2` выбирает CalCurrent или CalCurrentDR. По умолчанию 2°.
+- `--pattern` добавляет вертикальный и горизонтальный срезы в порядке
+  VERT, HORI, TOTAL. `--elevation degrees` меняет угол горизонтального среза.
+- `--currents` добавляет положения пульсов в метрах, номера проводов после
+  размножения стека и комплексные пиковые токи в амперах.
+- `--far zenith azimuth` добавляет отсчёт дальней диаграммы в дБи.
+- `--near-e x y z watts` и `--near-h x y z watts` добавляют комплексные
+  RMS компоненты XYZ в В/м и А/м при заданной принятой мощности.
+- `--ground-medium epsilon sigma` задаёт параметры первого слоя реальной
+  земли. Для расчётов baseline используются 13 и 0.005 См/м.
+
+Параметры выборки поля можно повторять. Комплексное число записывается
+парой [действительная, мнимая]. Ошибки входа и геометрии дают код 2,
+численный отказ или нехватка памяти дают код 3. При ошибке JSON не выводится.
+Подробности адаптера и границ проверки приведены в core/NUMERICS.txt.
+
+Частотный проход модели .maa
+
+  ../build/headless-release/bin/qmmana_cli.exe --sweep tests/fixtures/antennas/dipole_manual.maa 13.95 14.35 100
+  ../build/headless-release/bin/qmmana_cli.exe --sweep tests/fixtures/antennas/dipole_manual.maa 13.95 14.35 100 --match-center --bandwidth 1.5
+  ../build/headless-release/bin/qmmana_cli.exe --sweep tests/fixtures/antennas/dipole_manual.maa 13.95 14.35 50 --approximate
+
+Начало и конец задаются в МГц, шаг в кГц. Частоты округляются до ближайшего
+1 кГц, крайняя точка должна попадать в заданный диапазон. Шаг от 1 кГц,
+за один проход допускается до 4096 точек. MININEC рассчитывает каждую точку
+с угловым шагом 1°, как в частотном экспорте MMANA.
+
+CSV содержит частоту, R, jX, КСВ, усиление и F/B. При расчёте КСВ используются
+опорный импеданс модели или L-согласование на частоте из `--match-frequency MHz`.
+`--match-center` выбирает середину диапазона с округлением до 1 кГц. Оба
+режима сохраняют в CSV исходные R и jX антенны. `--ground-medium epsilon sigma`
+доступен и для частотного прохода.
+
+`--approximate` оставляет расчёт MININEC на крайних точках сетки и на частоте
+согласования, если та входит в сетку. Две рассчитанные точки с наименьшим |jX|
+задают реактивность по модели последовательной RLC-цепи из MMANA CalcSim.
+Сопротивление, усиление и F/B оцениваются линейно. Оригинальная MMANA выбирает
+опоры из точек, которые пользователь уже рассчитал. CSV со смешанными данными
+добавляет колонку `source` со значениями `measured` и `estimated`.
+
+`--bandwidth max_swr` выдаёт JSON с минимумом КСВ и границами связного участка
+вокруг него. Пересечения порога интерполируются между соседними точками.
+Флаги `lower_crossing` и `upper_crossing` показывают, найдено ли пересечение
+на соответствующей стороне. При отсутствии пересечения граница ограничена
+рассчитанным диапазоном, а при отсутствии допустимой точки выводится `null`.
+Поле `includes_estimated_points` отмечает использование прохода с оценками.
+
+Оптимизация из CLI
+
+  ../build/headless-release/bin/qmmana_cli.exe --optimize optimization.mao
+  ../build/headless-release/bin/qmmana_cli.exe --optimize tests/fixtures/antennas/dipole_manual.maa --frequency 14.10 14.30 125
+
+Лист Opt1.13 задаёт параметры, диапазоны и веса. Доступны переменные
+проводов, групп элементов, нагрузок, источников, стека, высоты и частоты.
+Связи и границы могут ссылаться на другие переменные. Лист без tradeoff
+запускает проход по координатам в основном диапазоне.
+Для .maa с `--frequency` минимизируется |jX| от проектной частоты модели.
+Границы задаются в МГц, шаг в кГц. `--ground-medium epsilon sigma` задаёт
+внешние параметры грунта, как для `--solve`.
+
+JSON содержит оценку, значения лучшего варианта, результат на основной
+частоте и до 128 последних вычисленных вариантов. `limit_reached` сообщает,
+что остановка вызвана пределом в 512 различных проб. Число `evaluations`
+учитывает варианты, рассчитанные во всех заданных диапазонах. `--model`
+выводит текст .maa и записывает в поле частоты лучшую рабочую частоту,
+чтобы модель можно было пересчитать на ней. В C++ `optimize_mao` возвращает
+также лист с историей, который можно записать через `serialize_mao`.
+
+Поддержанные критерии и детали поиска описаны в io/LEGACY_BINARY_FORMATS.txt.

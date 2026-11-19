@@ -1,0 +1,256 @@
+{
+  "schema_version": 1,
+  "run_id": "mmana-gal-basic-3.5.3.82-2026-11-21",
+  "evidence_kind": "external_solver",
+  "status": "comparison_completed_with_differences",
+  "date": "2026-11-21",
+  "timezone": "Europe/Minsk",
+  "workspace_revision_at_comparison": "275fcd0742a26f15aebf8937b4cee1b3c9569f22",
+  "runtime_os": "Windows NT 10.0.26300.0, 64 bit",
+  "reference_implementation": {
+    "name": "MMANA-GAL Basic",
+    "distribution_path": "MMANA-GALBasic3/MMANAGALBasic35.exe",
+    "local_execution_performed": true,
+    "csv_export": "File > Table F/SWR/Gain/Z (*.csv)",
+    "profiles": {
+      "before_launch": "basic-profile-input.ini",
+      "saved_at_exit": "basic-profile-effective.ini"
+    },
+    "source_correspondence_to_mmana_1_77": "unverified",
+    "path_at_capture": "build/mmana-basic-reference/app/MMANAGALBasic35.exe",
+    "version": "3.5.3.82",
+    "process_architecture": "x86",
+    "sha256": "ab0b6122bc4c85e9e37e2faf206ea02333f3bee09b094d997e9cbff6770459d7",
+    "size_bytes": 1048064
+  },
+  "candidate": {
+    "name": "qMMANA",
+    "build": "existing gui-tests-debug CLI",
+    "binary_source_revision": null,
+    "arguments": [
+      "--solve",
+      "<common_input>",
+      "--frequency",
+      "<frequency_mhz>",
+      "--pattern-step",
+      "1",
+      "--ground-medium",
+      "13",
+      "0.005"
+    ],
+    "path_at_capture": "build/gui-tests-debug/bin/qmmana_cli.exe",
+    "version": "0.1.0",
+    "process_architecture": "x86_64",
+    "sha256": "d5f0527e379103fd53cb6649f381c796de322dd0c2b282d45f21da0236717300",
+    "size_bytes": 1661440
+  },
+  "common_settings": {
+    "input_mapping": "The same input bytes in both programs. Feed tokens W1C and W1B were lowercased in copies of the baseline fixtures.",
+    "reference_impedance_ohm": {
+      "resistance": 50,
+      "reactance": 0
+    },
+    "matching_enabled": false,
+    "real_ground": {
+      "relative_permittivity": 13,
+      "conductivity_s_per_m": 0.005,
+      "radial_count": 0
+    },
+    "pulse_limits": {
+      "basic_saved_at_exit": 10000,
+      "qmmana": 1280
+    }
+  },
+  "tolerance": {
+    "source": "src/tests/baseline/reference_protocol.txt, section 5",
+    "status": "provisional for this comparison",
+    "rule": "abs(qmmana-basic) <= absolute + relative*abs(basic) + csv_rounding",
+    "frequency_pairing_mhz": 1e-06,
+    "csv_rounding": 0.005,
+    "metrics": {
+      "resistance_ohm": {
+        "absolute": 0.02,
+        "relative": 0.0005
+      },
+      "reactance_ohm": {
+        "absolute": 0.02,
+        "relative": 0.0005
+      },
+      "swr": {
+        "absolute": 0.005,
+        "relative": 0.0005
+      },
+      "gain_dbi": {
+        "absolute": 0.02,
+        "relative": 0.0
+      },
+      "front_to_back_db": {
+        "absolute": 0.05,
+        "relative": 0.0
+      }
+    }
+  },
+  "cases": {
+    "D01": {
+      "original_fixture": "src/tests/fixtures/antennas/dipole_manual.maa",
+      "common_input": "inputs/dipole_manual_lower.maa",
+      "environment_type": 0,
+      "frequencies_mhz": [
+        13.95,
+        14.05,
+        14.15,
+        14.25,
+        14.35
+      ],
+      "basic_csv": "D01.basic.csv",
+      "basic_calculation_log_at_14_15_mhz": "D01.basic.log.txt",
+      "basic_csv_last_write_at_with_offset": "2026-11-21T17:15:25+03:00",
+      "qmmana_result": "D01.qmmana-sweep.json",
+      "pulse_count_at_14_15_mhz": 19
+    },
+    "M01": {
+      "original_fixture": "src/tests/fixtures/antennas/monopole_perfect.maa",
+      "common_input": "inputs/monopole_perfect_lower.maa",
+      "environment_type": 1,
+      "frequencies_mhz": [
+        14.15
+      ],
+      "basic_csv": "M01.basic.csv",
+      "basic_calculation_log_at_14_15_mhz": "M01.basic.log.txt",
+      "basic_csv_last_write_at_with_offset": "2026-11-21T17:16:54+03:00",
+      "qmmana_result": "M01.qmmana.json",
+      "pulse_count_at_14_15_mhz": 20
+    },
+    "M02": {
+      "original_fixture": "src/tests/fixtures/antennas/monopole_real.maa",
+      "common_input": "inputs/monopole_real_lower.maa",
+      "environment_type": 2,
+      "frequencies_mhz": [
+        14.15
+      ],
+      "basic_csv": "M02.basic.csv",
+      "basic_calculation_log_at_14_15_mhz": "M02.basic.log.txt",
+      "basic_csv_last_write_at_with_offset": "2026-11-21T17:18:18+03:00",
+      "qmmana_result": "M02.qmmana.json",
+      "pulse_count_at_14_15_mhz": 20
+    }
+  },
+  "result": {
+    "frequency_points": 7,
+    "scalar_comparisons": 35,
+    "within_tolerance": 31,
+    "outside_tolerance": 4,
+    "pulse_counts_matched": 3,
+    "max_absolute_differences": {
+      "resistance_ohm": 0.010463562011719,
+      "reactance_ohm": 0.040744323730469,
+      "swr": 0.0054787874221802,
+      "gain_dbi": 0.0043278884887695,
+      "front_to_back_db": 0.0
+    },
+    "exceedances": [
+      {
+        "case_id": "D01",
+        "frequency_mhz": 14.25,
+        "metric": "reactance_ohm",
+        "basic": -4.73,
+        "qmmana": -4.770056247711182,
+        "difference": -0.0400562477111816,
+        "tolerance": 0.027365
+      },
+      {
+        "case_id": "D01",
+        "frequency_mhz": 14.35,
+        "metric": "reactance_ohm",
+        "basic": 5.6,
+        "qmmana": 5.560183525085449,
+        "difference": -0.0398164749145508,
+        "tolerance": 0.0278
+      },
+      {
+        "case_id": "M01",
+        "frequency_mhz": 14.15,
+        "metric": "reactance_ohm",
+        "basic": -6.97,
+        "qmmana": -6.9992547035217285,
+        "difference": -0.0292547035217285,
+        "tolerance": 0.028485
+      },
+      {
+        "case_id": "M02",
+        "frequency_mhz": 14.15,
+        "metric": "reactance_ohm",
+        "basic": -6.97,
+        "qmmana": -6.9992547035217285,
+        "difference": -0.0292547035217285,
+        "tolerance": 0.028485
+      }
+    ]
+  },
+  "artifacts": {
+    "basic-profile-effective.ini": {
+      "sha256": "a5eeb27e220772e2ae2974949aa852b012fc76c4f120143264cc75d47bbc4939",
+      "size_bytes": 1911
+    },
+    "basic-profile-input.ini": {
+      "sha256": "622b566226894641e81df1c5394064accd96326b2bc1bb20886c5af059d0c57a",
+      "size_bytes": 393
+    },
+    "comparison.md": {
+      "sha256": "b46ac98350e042ece77753e56186d405a9664d6060ec30e59a8b24c8d745f07d",
+      "size_bytes": 7518
+    },
+    "D01.basic.csv": {
+      "sha256": "63b938cdaa08ac67843e09ee848157b92f161799340b0d391cde577f54f0f825",
+      "size_bytes": 219
+    },
+    "D01.basic.log.txt": {
+      "sha256": "f2b29703f28d68436d95d035efac07a2f6052d8691523d42c527cb12207bff84",
+      "size_bytes": 277
+    },
+    "D01.qmmana-sweep.json": {
+      "sha256": "8902715bb601f9f1ff1c838eddbba8c18dc7a26e22b324b88d5364a4c7ffcb79",
+      "size_bytes": 2238
+    },
+    "D01.qmmana.json": {
+      "sha256": "7bfb764ae72585b7349c1eb23d7b8c8a436ea6fd422c4e120c4d6bae9a02fd8f",
+      "size_bytes": 298
+    },
+    "inputs/dipole_manual_lower.maa": {
+      "sha256": "bb74e32559a3b69ea156b432918446e5829bc8bc01b296a72c91c92d194b7f99",
+      "size_bytes": 383
+    },
+    "inputs/monopole_perfect_lower.maa": {
+      "sha256": "16643bb05858546f0194e65d3846ac4ac54b36f42cfbc4a60939ec9b629bcd0e",
+      "size_bytes": 344
+    },
+    "inputs/monopole_real_lower.maa": {
+      "sha256": "e643dfbf28a900dd584a5cef8afab474c1a7e47520993b71233ae57c82e52e9f",
+      "size_bytes": 390
+    },
+    "M01.basic.csv": {
+      "sha256": "1b7f6502836233adc9430d74b6ef30fc422cd7bceb80c6f326ada0b7eefe41fb",
+      "size_bytes": 88
+    },
+    "M01.basic.log.txt": {
+      "sha256": "df34bfca3b288572547c00c68a11cd4dbfaf61e73986a46b115ab24615773eea",
+      "size_bytes": 315
+    },
+    "M01.qmmana.json": {
+      "sha256": "b2dbd7605f82503c40537d408daaa2ff97bb27d8ddb4173ed6c3e66c3ac4b25b",
+      "size_bytes": 297
+    },
+    "M02.basic.csv": {
+      "sha256": "10bc974eff274ba98111151cba90741403591bf646cb9a43226393fe78f40f53",
+      "size_bytes": 89
+    },
+    "M02.basic.log.txt": {
+      "sha256": "058b49a17514cab903ec2f63fb8c468d519de5c47d8fb356fcfcf1d25962be46",
+      "size_bytes": 315
+    },
+    "M02.qmmana.json": {
+      "sha256": "6e95535ff30c802da61c3d0b885f48b66a4a4e27311f43892e750f76d51015e5",
+      "size_bytes": 306
+    }
+  }
+}

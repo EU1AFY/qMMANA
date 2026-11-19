@@ -1,0 +1,119 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": { "major": 3, "minor": 24, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/../build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "QMMANA_BUILD_GUI": "OFF",
+        "QMMANA_BUILD_CLI": "ON",
+        "BUILD_TESTING": "OFF"
+      }
+    },
+    {
+      "name": "headless-debug",
+      "displayName": "Core and CLI (Debug)",
+      "inherits": "base"
+    },
+    {
+      "name": "headless-release",
+      "displayName": "Core and CLI (Release)",
+      "inherits": "base",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+    },
+    {
+      "name": "gui-debug",
+      "displayName": "Qt Widgets and CLI (Debug)",
+      "inherits": "base",
+      "cacheVariables": { "QMMANA_BUILD_GUI": "ON" }
+    },
+    {
+      "name": "gui-release",
+      "displayName": "Qt Widgets and CLI (Release)",
+      "inherits": "gui-debug",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+    },
+    {
+      "name": "tests-debug",
+      "displayName": "Core and CLI tests without Qt (Debug)",
+      "inherits": "base",
+      "cacheVariables": { "BUILD_TESTING": "ON" }
+    },
+    {
+      "name": "gui-tests-debug",
+      "displayName": "Qt Widgets and all tests (Debug)",
+      "inherits": "gui-debug",
+      "cacheVariables": { "BUILD_TESTING": "ON" }
+    },
+    {
+      "name": "sanitizer-base",
+      "hidden": true,
+      "inherits": "tests-debug",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" }
+    },
+    {
+      "name": "asan-ubsan",
+      "displayName": "Headless tests with AddressSanitizer and UndefinedBehaviorSanitizer",
+      "inherits": "sanitizer-base",
+      "cacheVariables": { "QMMANA_SANITIZER": "address-undefined" }
+    },
+    {
+      "name": "tsan",
+      "displayName": "Headless tests with ThreadSanitizer",
+      "inherits": "sanitizer-base",
+      "cacheVariables": { "QMMANA_SANITIZER": "thread" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "headless-debug", "configurePreset": "headless-debug" },
+    { "name": "headless-release", "configurePreset": "headless-release" },
+    { "name": "gui-debug", "configurePreset": "gui-debug" },
+    { "name": "gui-release", "configurePreset": "gui-release" },
+    { "name": "tests-debug", "configurePreset": "tests-debug" },
+    { "name": "gui-tests-debug", "configurePreset": "gui-tests-debug" },
+    {
+      "name": "asan-ubsan",
+      "configurePreset": "asan-ubsan",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" }
+    },
+    {
+      "name": "tsan",
+      "configurePreset": "tsan",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" }
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "tests-debug",
+      "configurePreset": "tests-debug",
+      "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "gui-tests-debug",
+      "configurePreset": "gui-tests-debug",
+      "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "asan-ubsan",
+      "configurePreset": "asan-ubsan",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" },
+      "environment": { "UBSAN_OPTIONS": "print_stacktrace=1" },
+      "output": { "outputOnFailure": true },
+      "execution": { "noTestsAction": "error" }
+    },
+    {
+      "name": "tsan",
+      "configurePreset": "tsan",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" },
+      "environment": { "TSAN_OPTIONS": "halt_on_error=1" },
+      "filter": { "include": { "name": "^core\\.(CalculationRunner|SolverCancellation)\\." } },
+      "output": { "outputOnFailure": true },
+      "execution": { "noTestsAction": "error" }
+    }
+  ]
+}

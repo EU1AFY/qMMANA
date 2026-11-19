@@ -1,0 +1,612 @@
+{
+    "schema_version":  1,
+    "evidence_kind":  "source_derived",
+    "capture_date":  "2026-11-20",
+    "implementation":  "qMMANA 0.1.0 initial MININEC port",
+    "original_source_snapshot_sha256":  "8308c7e87f9820cb34b1c6d7e23f36586d44225430dffb48a862dc980e4d07ec",
+    "source_file_sha256":  {
+                               "src/CMakeLists.txt":  "a26e70246179e1357985d1928a7cd461e1fd8db93e930a4f5f8b463c65e51041",
+                               "src/core/CMakeLists.txt":  "0be80bd344bcfc4bde39bf5af4fe80d95b115dc1811d3779fc7e3582fb61dbc0",
+                               "src/core/include/qmmana/core/solver.h":  "955ce9fa3ae85d62b88abef5f688d0fd20a2da62a92d0858a250cb2ba846a947",
+                               "src/core/include/qmmana/core/antenna_model.h":  "78807db1dff5c4241feed694442fbf25d25e46c6bbbb075cc13daf7b230439f3",
+                               "src/core/antenna_model.cpp":  "1220f8058da73592d25fb2d64914063f168e6b63207ff4cd34a4ea6ecca4cc3f",
+                               "src/core/expression.cpp":  "9761040143e8197b19227b8187787677d2b06322f0093d7b8ff1f3a3def38e7a",
+                               "src/core/swr.cpp":  "7b1ad56467307148ed2eaa48dd89bc50cde7a122d66de1a8f7392cef453b6b90",
+                               "src/core/solver.cpp":  "6604dece221ca6b89f4b630f1aa962eecf04a20731f733eaf333878e59fc83dc",
+                               "src/core/legacy/legacy.h":  "566e75939d74a229c5933dfdfe63b99666671876ec787d2bd2e887e249371b47",
+                               "src/core/legacy/geometry.cpp":  "09d8ce735a919d224e2050125128cc67b225f6be0142638af632f2c97343e4d0",
+                               "src/core/legacy/mininec.h":  "2ffdf9351b747296ef9587df3af3205ec8ee48cf5f276ee4af8789fa8b583833",
+                               "src/core/legacy/mininec.cpp":  "96e56a9d5aa92bc4093f8d07953a8d9bdcb266bea16ff8eec4101c448b80a92b",
+                               "src/core/legacy/result.h":  "001938f94a5978270b195278db5f84fcecbf9df7105aa1bf6ffab9d441c0494c",
+                               "src/core/legacy/result.cpp":  "89e0a90dbc4325728dc629d6ec146e2b30733e174a632586907cfff3665fb97e",
+                               "src/io/maa_codec.cpp":  "5f681ad05fb7a3d6731d0ed386e385fcfce1691c3706f39a609ec1d8208783f6",
+                               "src/io/include/qmmana/io/maa_codec.h":  "106f1ed378b81c8edee5fe5b6a4c05a1f69999d226e6f6748e3bbaba4f84e64f",
+                               "src/cli/command_line.cpp":  "ab345042e91d04bc7f63bae44f1725fa3e0bd91fded23b9b83909fb91573824c"
+                           },
+    "build":  {
+                  "preset":  "tests-debug",
+                  "architecture":  "x64",
+                  "compiler":  "MSVC 19.51.36260.0",
+                  "cmake":  "4.3.1-msvc1"
+              },
+    "parameters":  {
+                       "voltage_adjustment":  "Fixtures use 10 V per feed. Result powers are scaled by 100 from the 1 V capture.",
+                       "command_options":  "--pattern-step 1 --ground-medium 13 0.005 --pattern --currents --far 90 0 --far 90 90",
+                       "design_and_working_frequency":  "from .maa",
+                       "expression_wavelength_m":  21.338078291814945,
+                       "fix_free_space_elevation":  true,
+                       "pulse_limit":  1280,
+                       "ground_medium_type":  "linear",
+                       "ground_medium":  {
+                                             "conductivity_s_per_m":  0.005,
+                                             "height_m":  1E-99,
+                                             "epsilon_r":  13,
+                                             "boundary_m":  1E-99
+                                         },
+                       "radial_screen":  "disabled (radial_count/radius ignored)",
+                       "far_directions_zenith_azimuth_deg":  [
+                                                                 [
+                                                                     90,
+                                                                     0
+                                                                 ],
+                                                                 [
+                                                                     90,
+                                                                     90
+                                                                 ]
+                                                             ],
+                       "near_field_for_D01_and_M02":  {
+                                                          "accepted_power_w":  1,
+                                                          "position_m":  [
+                                                                             2,
+                                                                             0,
+                                                                             1
+                                                                         ],
+                                                          "order":  [
+                                                                        "E V/m RMS",
+                                                                        "H A/m RMS"
+                                                                    ]
+                                                      }
+                   },
+    "results":  [
+                    {
+                        "case_id":  "D01",
+                        "model":  "../fixtures/antennas/dipole_manual.maa",
+                        "model_sha256":  "e75ee0c9f2aac335702ebc9db7021509300d7be5543e075fc6d886c949f1c85e",
+                        "result":  {
+                                       "frequency_mhz":  14.15,
+                                       "resistance_ohm":  69.538337707519531,
+                                       "reactance_ohm":  -15.101490020751953,
+                                       "swr":  1.5155664682388306,
+                                       "gain_dbi":  2.1213517189025879,
+                                       "front_to_back_db":  0,
+                                       "elevation_deg":  0,
+                                       "horizontal_elevation_deg":  0,
+                                       "accepted_power_w":  0.6866444032582155900,
+                                       "pulse_count":  19,
+                                       "pattern_step_deg":  1,
+                                       "far_field_dbi":  [
+                                                             [
+                                                                 -999,
+                                                                 2.1213516409701043,
+                                                                 2.1213516409701043
+                                                             ],
+                                                             [
+                                                                 -999,
+                                                                 -999,
+                                                                 -999
+                                                             ]
+                                                         ],
+                                       "near_field":  [
+                                                          [
+                                                              [
+                                                                  3.39816107024088E-08,
+                                                                  3.1289725403024246E-07
+                                                              ],
+                                                              [
+                                                                  -1.2734361623339607,
+                                                                  -0.025692547994402279
+                                                              ],
+                                                              [
+                                                                  1.6990228758540863E-08,
+                                                                  1.5644625934504505E-07
+                                                              ]
+                                                          ],
+                                                          [
+                                                              [
+                                                                  0.003761659936256823,
+                                                                  0.00021082893555897673
+                                                              ],
+                                                              [
+                                                                  0,
+                                                                  0
+                                                              ],
+                                                              [
+                                                                  -0.0075234536506862473,
+                                                                  -0.00042168448520261991
+                                                              ]
+                                                          ]
+                                                      ]
+                                   }
+                    },
+                    {
+                        "case_id":  "D02",
+                        "model":  "../fixtures/antennas/dipole_auto.maa",
+                        "model_sha256":  "feab4bb75335dfbd9cc088d843f3826704a658881bc657f0b9ac92336c25e480",
+                        "result":  {
+                                       "frequency_mhz":  14.15,
+                                       "resistance_ohm":  69.440422058105469,
+                                       "reactance_ohm":  -15.21730899810791,
+                                       "swr":  1.5158486366271973,
+                                       "gain_dbi":  2.1200931072235107,
+                                       "front_to_back_db":  0,
+                                       "elevation_deg":  0,
+                                       "horizontal_elevation_deg":  0,
+                                       "accepted_power_w":  0.6870475208048578400,
+                                       "pulse_count":  17,
+                                       "pattern_step_deg":  1,
+                                       "far_field_dbi":  [
+                                                             [
+                                                                 -999,
+                                                                 2.1200931039981943,
+                                                                 2.1200931039981943
+                                                             ],
+                                                             [
+                                                                 -999,
+                                                                 -999,
+                                                                 -999
+                                                             ]
+                                                         ]
+                                   }
+                    },
+                    {
+                        "case_id":  "D03",
+                        "model":  "../fixtures/antennas/dipole_taper.maa",
+                        "model_sha256":  "c7ea404b769a725b27bfaad3f1b2edc95b31a9eaa6f23f4d534007bca6cfad71",
+                        "result":  {
+                                       "frequency_mhz":  14.15,
+                                       "resistance_ohm":  70.061325073242188,
+                                       "reactance_ohm":  -11.483280181884766,
+                                       "swr":  1.4741925001144409,
+                                       "gain_dbi":  2.1233954429626465,
+                                       "front_to_back_db":  0,
+                                       "elevation_deg":  0,
+                                       "horizontal_elevation_deg":  0,
+                                       "accepted_power_w":  0.6949900868957365400,
+                                       "pulse_count":  23,
+                                       "pattern_step_deg":  1,
+                                       "far_field_dbi":  [
+                                                             [
+                                                                 -999,
+                                                                 2.1233953837686124,
+                                                                 2.1233953837686124
+                                                             ],
+                                                             [
+                                                                 -999,
+                                                                 -999,
+                                                                 -999
+                                                             ]
+                                                         ]
+                                   }
+                    },
+                    {
+                        "case_id":  "D04",
+                        "model":  "../fixtures/antennas/dipole_custom_seg.maa",
+                        "model_sha256":  "e62b579ec6bd82bbdb441798f41ae04eb45aafb9aa1cebcaf5b7cd5ce6729977",
+                        "result":  {
+                                       "frequency_mhz":  14.15,
+                                       "resistance_ohm":  70.061325073242188,
+                                       "reactance_ohm":  -11.483280181884766,
+                                       "swr":  1.4741925001144409,
+                                       "gain_dbi":  2.1233954429626465,
+                                       "front_to_back_db":  0,
+                                       "elevation_deg":  0,
+                                       "horizontal_elevation_deg":  0,
+                                       "accepted_power_w":  0.6949900868957365400,
+                                       "pulse_count":  23,
+                                       "pattern_step_deg":  1,
+                                       "far_field_dbi":  [
+                                                             [
+                                                                 -999,
+                                                                 2.1233953837686124,
+                                                                 2.1233953837686124
+                                                             ],
+                                                             [
+                                                                 -999,
+                                                                 -999,
+                                                                 -999
+                                                             ]
+                                                         ]
+                                   }
+                    },
+                    {
+                        "case_id":  "M01",
+                        "model":  "../fixtures/antennas/monopole_perfect.maa",
+                        "model_sha256":  "9a6572df88775b0d8790d44ede3576276a056158f2300e24de5c2247c6cfbb47",
+                        "result":  {
+                                       "frequency_mhz":  14.15,
+                                       "resistance_ohm":  34.980762481689453,
+                                       "reactance_ohm":  -6.9992547035217285,
+                                       "swr":  1.4824000597000122,
+                                       "gain_dbi":  5.1361632347106934,
+                                       "front_to_back_db":  0,
+                                       "elevation_deg":  0,
+                                       "horizontal_elevation_deg":  0,
+                                       "accepted_power_w":  1.374334936535336200,
+                                       "pulse_count":  20,
+                                       "pattern_step_deg":  1,
+                                       "far_field_dbi":  [
+                                                             [
+                                                                 5.1361630045216353,
+                                                                 -999,
+                                                                 5.1361630045216353
+                                                             ],
+                                                             [
+                                                                 5.1361630045216353,
+                                                                 -999,
+                                                                 5.1361630045216353
+                                                             ]
+                                                         ]
+                                   }
+                    },
+                    {
+                        "case_id":  "M02",
+                        "model":  "../fixtures/antennas/monopole_real.maa",
+                        "model_sha256":  "4c4e208c4e3211da29c61a5af99c6964f4d6adb0f89c6f6d8b5627f1926a3341",
+                        "result":  {
+                                       "frequency_mhz":  14.15,
+                                       "resistance_ohm":  34.980762481689453,
+                                       "reactance_ohm":  -6.9992547035217285,
+                                       "swr":  1.4824000597000122,
+                                       "gain_dbi":  -0.072213925421237946,
+                                       "front_to_back_db":  0,
+                                       "elevation_deg":  26.5,
+                                       "horizontal_elevation_deg":  26.5,
+                                       "accepted_power_w":  1.374334936535336200,
+                                       "pulse_count":  20,
+                                       "pattern_step_deg":  1,
+                                       "far_field_dbi":  [
+                                                             [
+                                                                 -23.097542348091537,
+                                                                 -999,
+                                                                 -23.097542348091537
+                                                             ],
+                                                             [
+                                                                 -23.097542348091537,
+                                                                 -999,
+                                                                 -23.097542348091537
+                                                             ]
+                                                         ],
+                                       "near_field":  [
+                                                          [
+                                                              [
+                                                                  0.27583288830250463,
+                                                                  -1.2978141935598226
+                                                              ],
+                                                              [
+                                                                  0,
+                                                                  0
+                                                              ],
+                                                              [
+                                                                  -1.776931614400634,
+                                                                  -0.12568696633378823
+                                                              ]
+                                                          ],
+                                                          [
+                                                              [
+                                                                  0,
+                                                                  0
+                                                              ],
+                                                              [
+                                                                  0.012772290739815851,
+                                                                  0.00075779268692008339
+                                                              ],
+                                                              [
+                                                                  0,
+                                                                  0
+                                                              ]
+                                                          ]
+                                                      ]
+                                   }
+                    },
+                    {
+                        "case_id":  "L01",
+                        "model":  "../fixtures/antennas/square_loop.maa",
+                        "model_sha256":  "b47e5067bd20c61ce51016be297cba11926171e0ceaca87dac15ba8b3260f524",
+                        "result":  {
+                                       "frequency_mhz":  14.15,
+                                       "resistance_ohm":  103.91458892822266,
+                                       "reactance_ohm":  -233.30924987792969,
+                                       "swr":  12.958815574645996,
+                                       "gain_dbi":  3.0387060642242432,
+                                       "front_to_back_db":  -18.547220230102539,
+                                       "elevation_deg":  90,
+                                       "horizontal_elevation_deg":  0,
+                                       "accepted_power_w":  0.0796506892457784100,
+                                       "pulse_count":  40,
+                                       "pattern_step_deg":  1,
+                                       "far_field_dbi":  [
+                                                             [
+                                                                 -999,
+                                                                 -16.93545801400667,
+                                                                 -16.93545801400667
+                                                             ],
+                                                             [
+                                                                 -999,
+                                                                 -0.08925624114729537,
+                                                                 -0.08925624114729537
+                                                             ]
+                                                         ]
+                                   }
+                    },
+                    {
+                        "case_id":  "Y01",
+                        "model":  "../fixtures/antennas/yagi3.maa",
+                        "model_sha256":  "7a46c8f4b33d0418d73e998384fe9524b24f0f32f6895992a9f1df73cdc6e43c",
+                        "result":  {
+                                       "frequency_mhz":  14.15,
+                                       "resistance_ohm":  31.122583389282227,
+                                       "reactance_ohm":  -11.514110565185547,
+                                       "swr":  1.7392302751541138,
+                                       "gain_dbi":  7.6004819869995117,
+                                       "front_to_back_db":  17.813753128051758,
+                                       "elevation_deg":  0,
+                                       "horizontal_elevation_deg":  0,
+                                       "accepted_power_w":  1.413134159689786700,
+                                       "pulse_count":  57,
+                                       "pattern_step_deg":  1,
+                                       "far_field_dbi":  [
+                                                             [
+                                                                 -999,
+                                                                 7.6004819869518236,
+                                                                 7.6004819869518236
+                                                             ],
+                                                             [
+                                                                 -999,
+                                                                 -999,
+                                                                 -999
+                                                             ]
+                                                         ]
+                                   }
+                    },
+                    {
+                        "case_id":  "LD01",
+                        "model":  "../fixtures/antennas/loaded_lcq.maa",
+                        "model_sha256":  "6664f6e6b7e76f892272dbcb144ac233c1be52f9b0573ebc7f74df1921970729",
+                        "result":  {
+                                       "frequency_mhz":  14.15,
+                                       "resistance_ohm":  19.578794479370117,
+                                       "reactance_ohm":  -223.132568359375,
+                                       "swr":  53.786022186279297,
+                                       "gain_dbi":  1.3502233028411865,
+                                       "front_to_back_db":  0,
+                                       "elevation_deg":  0,
+                                       "horizontal_elevation_deg":  0,
+                                       "accepted_power_w":  0.0195118785995961900,
+                                       "pulse_count":  19,
+                                       "pattern_step_deg":  1,
+                                       "far_field_dbi":  [
+                                                             [
+                                                                 -999,
+                                                                 1.3502232735894097,
+                                                                 1.3502232735894097
+                                                             ],
+                                                             [
+                                                                 -999,
+                                                                 -999,
+                                                                 -999
+                                                             ]
+                                                         ]
+                                   }
+                    },
+                    {
+                        "case_id":  "LD02",
+                        "model":  "../fixtures/antennas/loaded_rjx.maa",
+                        "model_sha256":  "8dab974b50ecf4a79b9f8d9abe9c919693c3dc7de9589269da65ed609a2026a6",
+                        "result":  {
+                                       "frequency_mhz":  14.15,
+                                       "resistance_ohm":  19.356109619140625,
+                                       "reactance_ohm":  -517.669921875,
+                                       "swr":  279.86343383789062,
+                                       "gain_dbi":  1.3998997211456299,
+                                       "front_to_back_db":  0,
+                                       "elevation_deg":  0,
+                                       "horizontal_elevation_deg":  0,
+                                       "accepted_power_w":  0.0036064129838237700,
+                                       "pulse_count":  19,
+                                       "pattern_step_deg":  1,
+                                       "far_field_dbi":  [
+                                                             [
+                                                                 -999,
+                                                                 1.3998996917296682,
+                                                                 1.3998996917296682
+                                                             ],
+                                                             [
+                                                                 -999,
+                                                                 -999,
+                                                                 -999
+                                                             ]
+                                                         ]
+                                   }
+                    },
+                    {
+                        "case_id":  "G01",
+                        "model":  "../fixtures/antennas/dipole_real.maa",
+                        "model_sha256":  "b3fbd4ee91c9ff9e42b5048ccd343ad5d824dd3f76fd4479ee54f184d1b30631",
+                        "result":  {
+                                       "frequency_mhz":  14.15,
+                                       "resistance_ohm":  70.467628479003906,
+                                       "reactance_ohm":  -33.060672760009766,
+                                       "swr":  1.903867244720459,
+                                       "gain_dbi":  6.927119255065918,
+                                       "front_to_back_db":  0,
+                                       "elevation_deg":  29.5,
+                                       "horizontal_elevation_deg":  29.5,
+                                       "accepted_power_w":  0.5815413040802184700,
+                                       "pulse_count":  19,
+                                       "pattern_step_deg":  1,
+                                       "far_field_dbi":  [
+                                                             [
+                                                                 -999,
+                                                                 -999,
+                                                                 -999
+                                                             ],
+                                                             [
+                                                                 -999,
+                                                                 -999,
+                                                                 -999
+                                                             ]
+                                                         ]
+                                   }
+                    },
+                    {
+                        "case_id":  "P01",
+                        "model":  "../fixtures/antennas/two_feed_phase.maa",
+                        "model_sha256":  "e6f14d5bfd9cf03920d6b13e92e6b6b53588e0c6470580a9f1dd024f0e37fe2b",
+                        "result":  {
+                                       "frequency_mhz":  14.15,
+                                       "resistance_ohm":  19.610382080078125,
+                                       "reactance_ohm":  21.150234222412109,
+                                       "swr":  3.0726449489593506,
+                                       "gain_dbi":  6.856694221496582,
+                                       "front_to_back_db":  -3.5858447551727295,
+                                       "elevation_deg":  0,
+                                       "horizontal_elevation_deg":  0,
+                                       "accepted_power_w":  2.952603878640485900,
+                                       "pulse_count":  38,
+                                       "pattern_step_deg":  1,
+                                       "far_field_dbi":  [
+                                                             [
+                                                                 -999,
+                                                                 3.270849357870159,
+                                                                 3.270849357870159
+                                                             ],
+                                                             [
+                                                                 -999,
+                                                                 -999,
+                                                                 -999
+                                                             ]
+                                                         ]
+                                   }
+                    },
+                    {
+                        "case_id":  "S01",
+                        "model":  "../fixtures/antennas/dipole_stack.maa",
+                        "model_sha256":  "56a59d7ad557e197803e93dad21816019c65c368fe6a44a07b4aa1f9a8bdab27",
+                        "result":  {
+                                       "frequency_mhz":  14.15,
+                                       "resistance_ohm":  108.61509704589844,
+                                       "reactance_ohm":  -43.363498687744141,
+                                       "swr":  2.5932800769805908,
+                                       "gain_dbi":  3.08652663230896,
+                                       "front_to_back_db":  -1000.359130859375,
+                                       "elevation_deg":  90,
+                                       "horizontal_elevation_deg":  0,
+                                       "accepted_power_w":  0.1985265054361840500,
+                                       "pulse_count":  38,
+                                       "pattern_step_deg":  1,
+                                       "far_field_dbi":  [
+                                                             [
+                                                                 -999,
+                                                                 -999,
+                                                                 -999
+                                                             ],
+                                                             [
+                                                                 -999,
+                                                                 0.44236232599130965,
+                                                                 0.44236232599130965
+                                                             ]
+                                                         ]
+                                   }
+                    },
+                    {
+                        "case_id":  "E01",
+                        "model":  "../fixtures/antennas/dipole_expressions.maa",
+                        "model_sha256":  "164eda83af99320e99e32655724d7883ae83bef73c28a27d60734a6c8dd7408e",
+                        "result":  {
+                                       "frequency_mhz":  14.15,
+                                       "resistance_ohm":  69.538337707519531,
+                                       "reactance_ohm":  -15.101490020751953,
+                                       "swr":  1.5155664682388306,
+                                       "gain_dbi":  2.1213517189025879,
+                                       "front_to_back_db":  0,
+                                       "elevation_deg":  0,
+                                       "horizontal_elevation_deg":  0,
+                                       "accepted_power_w":  0.6866444032582155900,
+                                       "pulse_count":  19,
+                                       "pattern_step_deg":  1,
+                                       "far_field_dbi":  [
+                                                             [
+                                                                 -999,
+                                                                 2.1213516409701043,
+                                                                 2.1213516409701043
+                                                             ],
+                                                             [
+                                                                 -999,
+                                                                 -999,
+                                                                 -999
+                                                             ]
+                                                         ]
+                                   }
+                    },
+                    {
+                        "case_id":  "E02",
+                        "model":  "../fixtures/antennas/dipole_disabled_wire.maa",
+                        "model_sha256":  "c804552721f198cfd0d30329ccede3095ec8c6a56b6a5b1540f9e032bfe4cf98",
+                        "result":  {
+                                       "frequency_mhz":  14.15,
+                                       "resistance_ohm":  69.538337707519531,
+                                       "reactance_ohm":  -15.101490020751953,
+                                       "swr":  1.5155664682388306,
+                                       "gain_dbi":  2.1213517189025879,
+                                       "front_to_back_db":  0,
+                                       "elevation_deg":  0,
+                                       "horizontal_elevation_deg":  0,
+                                       "accepted_power_w":  0.6866444032582155900,
+                                       "pulse_count":  19,
+                                       "pattern_step_deg":  1,
+                                       "far_field_dbi":  [
+                                                             [
+                                                                 -999,
+                                                                 2.1213516409701043,
+                                                                 2.1213516409701043
+                                                             ],
+                                                             [
+                                                                 -999,
+                                                                 -999,
+                                                                 -999
+                                                             ]
+                                                         ]
+                                   }
+                    },
+                    {
+                        "case_id":  "E03",
+                        "model":  "../fixtures/antennas/dipole_composite.maa",
+                        "model_sha256":  "03f75068f9a61b9edbf9e8733863517608057fd3166c32346400fd4a5c4d690b",
+                        "result":  {
+                                       "frequency_mhz":  14.15,
+                                       "resistance_ohm":  68.923347473144531,
+                                       "reactance_ohm":  -33.504421234130859,
+                                       "swr":  1.9046047925949097,
+                                       "gain_dbi":  2.1228437423706055,
+                                       "front_to_back_db":  0,
+                                       "elevation_deg":  0,
+                                       "horizontal_elevation_deg":  0,
+                                       "accepted_power_w":  0.5867840299563928400,
+                                       "pulse_count":  33,
+                                       "pattern_step_deg":  1,
+                                       "far_field_dbi":  [
+                                                             [
+                                                                 -999,
+                                                                 2.1228436462029383,
+                                                                 2.1228436462029383
+                                                             ],
+                                                             [
+                                                                 -999,
+                                                                 -999,
+                                                                 -999
+                                                             ]
+                                                         ]
+                                   }
+                    }
+                ]
+}

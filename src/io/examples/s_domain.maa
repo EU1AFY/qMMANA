@@ -1,0 +1,19 @@
+Standalone S-domain load example
+*
+14.15
+*** Wires ***
+1
+0,-3,0,0,3,0,0.001,20
+*** Sources ***
+1,0
+w1c,0,1
+*** Loads ***
+1,1
+w1c,2,2,1,0.5,0.25
+*** Segmentation ***
+400,40,2,1
+*** Environment ***
+0,0,0,50,120,60,0
+### Comments ###
+S-domain pairs A0=2,B0=1 and A1=0.5,B1=0.25.
+This is a file format example; calculated antenna properties are not asserted.

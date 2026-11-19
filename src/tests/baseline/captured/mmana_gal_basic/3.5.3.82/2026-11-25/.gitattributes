@@ -1,0 +1,7 @@
+# Preserve archived evidence byte-for-byte across Git checkouts.
+basic-results.zip binary
+basic-profile.ini -text
+manifest.json -text
+comparison.csv -text
+comparison.md text eol=lf
+metadata.json text eol=lf

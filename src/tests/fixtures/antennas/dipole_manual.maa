@@ -1,0 +1,19 @@
+D01 dipole manual uniform
+*
+14.15
+*** Wires ***
+1
+0,-5.1,0,0,5.1,0,0.001,20
+*** Sources ***
+1,0
+w1c,0,10
+*** Loads ***
+0,1
+*** Segmentation ***
+400,40,2,1
+*** Environment ***
+0,0,0,50,120,60,0
+### Comments ###
+Baseline input authored from Main.cpp SaveAntStrings/LoadAntStrings.
+Free space; coordinates and radii in metres; frequency in MHz.
+No numerical reference has been captured.

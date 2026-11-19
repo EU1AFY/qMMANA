@@ -1,0 +1,128 @@
+{
+  "schema_version": 1,
+  "evidence_kind": "source_derived",
+  "capture_date": "2026-11-25",
+  "implementation": "qMMANA with Basic-compatible wire segmentation",
+  "base_snapshot": "stage4_source_derived.json",
+  "build": {
+    "preset": "gui-tests-debug",
+    "architecture": "x64",
+    "compiler": "MSVC 19.51.36260.0",
+    "executable_sha256": "a8b0719006a4fa98c7b646497fb75ef9296b9e9681747844b61da9ed9e4bf6ad"
+  },
+  "command_options": "--pattern-step 1 --ground-medium 13 0.005 --pattern --currents --far 90 0 --far 90 90",
+  "results": {
+    "D02": {
+      "model_sha256": "feab4bb75335dfbd9cc088d843f3826704a658881bc657f0b9ac92336c25e480",
+      "result": {
+        "frequency_mhz": 14.15,
+        "resistance_ohm": 69.53833770751953,
+        "reactance_ohm": -15.101490020751953,
+        "swr": 1.5155664682388306,
+        "gain_dbi": 2.121351718902588,
+        "front_to_back_db": 0,
+        "elevation_deg": 0,
+        "horizontal_elevation_deg": 0,
+        "accepted_power_w": 0.686644403258216,
+        "pulse_count": 19,
+        "pattern_step_deg": 1,
+        "far_field_dbi": [
+          [
+            -999,
+            2.1213516409701025,
+            2.1213516409701025
+          ],
+          [
+            -999,
+            -999,
+            -999
+          ]
+        ]
+      }
+    },
+    "D03": {
+      "model_sha256": "c7ea404b769a725b27bfaad3f1b2edc95b31a9eaa6f23f4d534007bca6cfad71",
+      "result": {
+        "frequency_mhz": 14.15,
+        "resistance_ohm": 70.07703399658203,
+        "reactance_ohm": -11.443333625793457,
+        "swr": 1.4739782810211182,
+        "gain_dbi": 2.123643636703491,
+        "front_to_back_db": 0,
+        "elevation_deg": 0,
+        "horizontal_elevation_deg": 0,
+        "accepted_power_w": 0.6949686708751193,
+        "pulse_count": 25,
+        "pattern_step_deg": 1,
+        "far_field_dbi": [
+          [
+            -999,
+            2.123643613346371,
+            2.123643613346371
+          ],
+          [
+            -999,
+            -999,
+            -999
+          ]
+        ]
+      }
+    },
+    "D04": {
+      "model_sha256": "e62b579ec6bd82bbdb441798f41ae04eb45aafb9aa1cebcaf5b7cd5ce6729977",
+      "result": {
+        "frequency_mhz": 14.15,
+        "resistance_ohm": 70.07703399658203,
+        "reactance_ohm": -11.443333625793457,
+        "swr": 1.4739782810211182,
+        "gain_dbi": 2.123643636703491,
+        "front_to_back_db": 0,
+        "elevation_deg": 0,
+        "horizontal_elevation_deg": 0,
+        "accepted_power_w": 0.6949686708751193,
+        "pulse_count": 25,
+        "pattern_step_deg": 1,
+        "far_field_dbi": [
+          [
+            -999,
+            2.123643613346371,
+            2.123643613346371
+          ],
+          [
+            -999,
+            -999,
+            -999
+          ]
+        ]
+      }
+    },
+    "E03": {
+      "model_sha256": "03f75068f9a61b9edbf9e8733863517608057fd3166c32346400fd4a5c4d690b",
+      "result": {
+        "frequency_mhz": 14.15,
+        "resistance_ohm": 68.94491577148438,
+        "reactance_ohm": -33.57574462890625,
+        "swr": 1.9066615104675293,
+        "gain_dbi": 2.1234283447265625,
+        "front_to_back_db": 0,
+        "elevation_deg": 0,
+        "horizontal_elevation_deg": 0,
+        "accepted_power_w": 0.5861933370381945,
+        "pulse_count": 39,
+        "pattern_step_deg": 1,
+        "far_field_dbi": [
+          [
+            -999,
+            2.1234283146400252,
+            2.1234283146400252
+          ],
+          [
+            -999,
+            -999,
+            -999
+          ]
+        ]
+      }
+    }
+  }
+}

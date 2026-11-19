@@ -1,0 +1,745 @@
+{
+    "schema_version":  1,
+    "recorded_date":  "2026-11-19",
+    "timezone":  "Europe/Minsk",
+    "evidence_method":  "Static file inspection and SHA-256; no project binaries were executed.",
+    "source_origin":  {
+                          "directory":  "orig",
+                          "archive_or_upstream_revision":  null,
+                          "source_binary_correspondence":  "unverified",
+                          "repository_context_commit":  "7099786",
+                          "orig_tracked_by_git":  false
+                      },
+    "snapshot":  {
+                     "file_count":  141,
+                     "sha256":  "8308c7e87f9820cb34b1c6d7e23f36586d44225430dffb48a862dc980e4d07ec",
+                     "canonicalization":  "All files recursively in orig, full paths sorted ordinal; each row is UTF-8 without BOM: relative forward-slash path + TAB + decimal byte length + TAB + lowercase SHA-256 + LF. Snapshot SHA-256 hashes the concatenated rows; timestamps excluded."
+                 },
+    "executable":  {
+                       "path":  "orig/Mmana.exe",
+                       "size_bytes":  4139008,
+                       "sha256":  "67d650a556b14825f9d9896b2be396cfa6f17a4fdafd08c5ee6c83cacaca17bd",
+                       "pe_machine":  "0x014c",
+                       "optional_header_magic":  "0x010b",
+                       "architecture_from_header":  "x86 PE32",
+                       "reported_runtime_version":  null,
+                       "startup_status":  "not_attempted",
+                       "compiler_and_flags_of_binary":  null
+                   },
+    "source_markers":  {
+                           "verstr":  "MMANA Ver1.77 (C) JE3HHT 1999-2000",
+                           "result_format":  "MMANA Res1.16",
+                           "older_result_import_model_only":  "1.15",
+                           "optimization_format":  "MMANA Opt1.13",
+                           "project_platform":  "Win32",
+                           "legacy_alignment_option":  "-a4",
+                           "runtime_correspondence_of_markers":  "unverified"
+                       },
+    "files":  [
+                  {
+                      "path":  "orig/ACalBox.cpp",
+                      "size_bytes":  36557,
+                      "sha256":  "c6df366a18a1824724cc3b584da1591ea88e302b2216eb50f32dade0b3c08632"
+                  },
+                  {
+                      "path":  "orig/ACalBox.dfm",
+                      "size_bytes":  14299,
+                      "sha256":  "5ba7a0847b52fbc9b191369dd3fadef1ac347318b4eea3b8c05e0171fc79b103"
+                  },
+                  {
+                      "path":  "orig/ACalBox.dfm.bak",
+                      "size_bytes":  7735,
+                      "sha256":  "40148c926fd91c7c6d0e15e92ca1396afe98bf02f73732448e953e8fe8bdc618"
+                  },
+                  {
+                      "path":  "orig/ACalBox.h",
+                      "size_bytes":  6634,
+                      "sha256":  "9b4dcacf67c6fee9f372bf549da650b308f6372b3a990c8e45e112117acfa11d"
+                  },
+                  {
+                      "path":  "orig/ACalEle.cpp",
+                      "size_bytes":  3444,
+                      "sha256":  "7fc7c75be827cc6b51a86976ae7e6f573b560b9b90a5250f798d5af28f28a290"
+                  },
+                  {
+                      "path":  "orig/ACalEle.dfm",
+                      "size_bytes":  2847,
+                      "sha256":  "5da3c67dea02b836aa16e91e0277337bac63d183db0aa0ae29514f5d10841c4f"
+                  },
+                  {
+                      "path":  "orig/ACalEle.dfm.bak",
+                      "size_bytes":  1514,
+                      "sha256":  "2832ef26666157404eb9d6a6fcc56c7a4e217926ddbf805fdc80aec3d3b773ba"
+                  },
+                  {
+                      "path":  "orig/ACalEle.h",
+                      "size_bytes":  2462,
+                      "sha256":  "41fb851b9d59f9f2109dca0dad1c6ef5206279a06bceb985f57cadbee35972e3"
+                  },
+                  {
+                      "path":  "orig/ACalInfo.cpp",
+                      "size_bytes":  5604,
+                      "sha256":  "06abe8a31c1992ee6ada098ad1fdf6bcbe9d24ef03e93898462389e5e185ba0c"
+                  },
+                  {
+                      "path":  "orig/ACalInfo.dfm",
+                      "size_bytes":  10254,
+                      "sha256":  "f7dbbfba10c7784c6b15928f60e81191958c13c2a7e93f6d1f134c68f9f5d895"
+                  },
+                  {
+                      "path":  "orig/ACalInfo.dfm.bak",
+                      "size_bytes":  4542,
+                      "sha256":  "ca651bd39319c71cbed5584b948586273c58b565f0d8bebeb732b0bce19adc4f"
+                  },
+                  {
+                      "path":  "orig/ACalInfo.h",
+                      "size_bytes":  3419,
+                      "sha256":  "1ff0ec30c340264824df829f68edfec7eff94a13fe30fbceac99bd0967ab9ff8"
+                  },
+                  {
+                      "path":  "orig/ACalMult.cpp",
+                      "size_bytes":  6347,
+                      "sha256":  "465b32416e5a7abdfb0f30167ca50788ce269f4b2ed5d01a0965e7b477fdd816"
+                  },
+                  {
+                      "path":  "orig/ACalMult.dfm",
+                      "size_bytes":  2255,
+                      "sha256":  "af1481833a21ccdc3e465c5f16a503bef127434ac3e572e95742ebab5e217493"
+                  },
+                  {
+                      "path":  "orig/ACalMult.dfm.bak",
+                      "size_bytes":  1381,
+                      "sha256":  "0dc541791e0a42accc8f8447a318ae0f7f39bdf0eee926b756960d1ec2343dde"
+                  },
+                  {
+                      "path":  "orig/ACalMult.h",
+                      "size_bytes":  2727,
+                      "sha256":  "a2de10cebf3fffbc0b46ab7615e35e82fc59b401e4052de9eb2f286bfa2d51f1"
+                  },
+                  {
+                      "path":  "orig/ACalRes.cpp",
+                      "size_bytes":  10401,
+                      "sha256":  "d85aafae5b769208913082bdb62aaef880c07f0850d39506e14e3a8e7716808f"
+                  },
+                  {
+                      "path":  "orig/ACalRes.dfm",
+                      "size_bytes":  2167,
+                      "sha256":  "9680e1e1dd145f5d99588ce215526ec1db1aa833a8597579388f4eb8bbae95c2"
+                  },
+                  {
+                      "path":  "orig/ACalRes.dfm.bak",
+                      "size_bytes":  1314,
+                      "sha256":  "a81753179eb01f0cab472d5459cc4729fb6c19b3c3a6a32de3d7e2cfa1f0b80b"
+                  },
+                  {
+                      "path":  "orig/ACalRes.h",
+                      "size_bytes":  3306,
+                      "sha256":  "d07345177a6f2539036d3385f0c611b6b240f0fbd1b7a2b24393415ef84de480"
+                  },
+                  {
+                      "path":  "orig/App.ico",
+                      "size_bytes":  1078,
+                      "sha256":  "60c5bab92203ba787ed8ddf2dbbb484eb9d183b07cb128ef3adb5c3b9228010c"
+                  },
+                  {
+                      "path":  "orig/BwDisp.cpp",
+                      "size_bytes":  33626,
+                      "sha256":  "ccff29f8d5c454c3ea020d9217ff0f685a6ccb82bf99ddd9e4081b27ce914add"
+                  },
+                  {
+                      "path":  "orig/BwDisp.dfm",
+                      "size_bytes":  10456,
+                      "sha256":  "3f483b843f51402edf7843c038b80122bfcc17e0d48c0d37950daddecfbb1850"
+                  },
+                  {
+                      "path":  "orig/BwDisp.dfm.bak",
+                      "size_bytes":  5313,
+                      "sha256":  "f2de6da9633264f7148b9d74a442868e635ec82bbb334fd9e6f9901f5dbfe4ab"
+                  },
+                  {
+                      "path":  "orig/BwDisp.h",
+                      "size_bytes":  5866,
+                      "sha256":  "e61a96fde91071a82bdb525e0470b6d1f6d2e1104ab6be21847c771c4e2179cb"
+                  },
+                  {
+                      "path":  "orig/ComLib.cpp",
+                      "size_bytes":  134024,
+                      "sha256":  "c24b18f005b5e7251fd389d05112677a1935165b0672f91a15e40a2a44d0bce0"
+                  },
+                  {
+                      "path":  "orig/ComLib.h",
+                      "size_bytes":  34064,
+                      "sha256":  "c0b3711e4ab9e0a0f3b236448301b9ba489613dc2545354c35d2b7817a622cb3"
+                  },
+                  {
+                      "path":  "orig/ComLib2.cpp",
+                      "size_bytes":  1134,
+                      "sha256":  "71b0b2435e871a0ad5be4827b359b74026786472ef6c3dd5db24080b1a1bfc40"
+                  },
+                  {
+                      "path":  "orig/ComLib2.h",
+                      "size_bytes":  820,
+                      "sha256":  "e64c4d75ac23adfb226ad25f8cdd80eee7d0bfee3bf6734ad223e35214fefc3b"
+                  },
+                  {
+                      "path":  "orig/DocMAA.ico",
+                      "size_bytes":  766,
+                      "sha256":  "599453002ac46b3fff9a183fce166b8fda71298374e42402b479f4d0d68ac563"
+                  },
+                  {
+                      "path":  "orig/DocMAB.ico",
+                      "size_bytes":  766,
+                      "sha256":  "6c6af2c78a7c677b540c766ec835561b6a73a9c553f6f5d1ad03af68fd525d22"
+                  },
+                  {
+                      "path":  "orig/DocMAO.ico",
+                      "size_bytes":  766,
+                      "sha256":  "928bc9bf288ce32ab1eb6eb61b526b30bd3fb2d351480462341e724545a22efe"
+                  },
+                  {
+                      "path":  "orig/FarSet.cpp",
+                      "size_bytes":  3491,
+                      "sha256":  "5d781f0d9878dc1e870995e00fa63693ebaac79abd3415dd1a9fb7f6f2ea5f2c"
+                  },
+                  {
+                      "path":  "orig/FarSet.dfm",
+                      "size_bytes":  3341,
+                      "sha256":  "0ac0ad6dcb2f52d215612dc6e4e5f310c8f7f1a379da9bbe7218f33c37fe90f7"
+                  },
+                  {
+                      "path":  "orig/FarSet.dfm.bak",
+                      "size_bytes":  1816,
+                      "sha256":  "f638b223c360cf6e6d9dc089c1eda3763757855cb441f207d6302e71fe5f949f"
+                  },
+                  {
+                      "path":  "orig/FarSet.h",
+                      "size_bytes":  2603,
+                      "sha256":  "30501a9650893dac34adf8506ba07967f99e2fb0e0d21be4570b8cc3fd84c112"
+                  },
+                  {
+                      "path":  "orig/FreqSet.cpp",
+                      "size_bytes":  9406,
+                      "sha256":  "0225e803e81b5a0901968ac8e8bc7c413f69c40afc13c73e40a52bee96cf604c"
+                  },
+                  {
+                      "path":  "orig/FreqSet.dfm",
+                      "size_bytes":  3790,
+                      "sha256":  "a8e4e5c6946a4360e25f5617a2842eef758f6d1ffd5d708b37d7d14fbb07fcfb"
+                  },
+                  {
+                      "path":  "orig/FreqSet.dfm.bak",
+                      "size_bytes":  2004,
+                      "sha256":  "0dd587aee3a783f06b3ee34ddc170d0243b749fd8ec630250ff7fb8f7f952a44"
+                  },
+                  {
+                      "path":  "orig/FreqSet.h",
+                      "size_bytes":  2949,
+                      "sha256":  "853201ccdbe73397ca0ddc06d9970f3edeb0d7f2e698e1e0c11660a4907c970d"
+                  },
+                  {
+                      "path":  "orig/GrpWire.cpp",
+                      "size_bytes":  37438,
+                      "sha256":  "b00a8ddf38f704eecbb2d80164dc499b20b3e908b4dc20ccfba51be75cef71fb"
+                  },
+                  {
+                      "path":  "orig/GrpWire.dfm",
+                      "size_bytes":  9807,
+                      "sha256":  "2a1031a60f642b5b147c7455595ef655dc7f9e67ab3210d9c27c750e27275d3a"
+                  },
+                  {
+                      "path":  "orig/GrpWire.dfm.bak",
+                      "size_bytes":  5188,
+                      "sha256":  "0aa12d79acb44904a9c5c1d228bf33e69cfffc530665874ea9c60f237a41e58e"
+                  },
+                  {
+                      "path":  "orig/GrpWire.h",
+                      "size_bytes":  6572,
+                      "sha256":  "4532b7042523172b856e1cd51cf4c5af1924f8b15aa6c486a99113185d5bca2c"
+                  },
+                  {
+                      "path":  "orig/LICENSE",
+                      "size_bytes":  27028,
+                      "sha256":  "c40b112e94f502ea22c1f6e8e6fb9b8b466a1345e69ecbed777b3b1a1e91414b"
+                  },
+                  {
+                      "path":  "orig/Main.cpp",
+                      "size_bytes":  126534,
+                      "sha256":  "ad9ee5915552d1e957f90244ecef06244259fa238f6c673a2c746847ae94aadb"
+                  },
+                  {
+                      "path":  "orig/Main.dfm",
+                      "size_bytes":  35948,
+                      "sha256":  "7a22c7b7cf13c0eb642d8f27ae60a8820da3b8d5060aeae5f5f91e5e2c52788c"
+                  },
+                  {
+                      "path":  "orig/Main.dfm.bak",
+                      "size_bytes":  17945,
+                      "sha256":  "8e528490164e6c3a618e3a9a511a64cdba16586fc02ee38d8e2870a4fc46ee55"
+                  },
+                  {
+                      "path":  "orig/Main.h",
+                      "size_bytes":  13418,
+                      "sha256":  "4dd9400ba06be5c8f1037d6675a3f55fcac49652009c9542af6eb4ab15a79165"
+                  },
+                  {
+                      "path":  "orig/MediaDlg.cpp",
+                      "size_bytes":  7919,
+                      "sha256":  "8ed1e146da3cf5e2e05e5fbc1d5ee0bf619598602931a6184409f183c291a78e"
+                  },
+                  {
+                      "path":  "orig/MediaDlg.dfm",
+                      "size_bytes":  3128,
+                      "sha256":  "21323a3c52f4bd358f892a772a49ca0a750f41d550bc555de3b289c961805c2e"
+                  },
+                  {
+                      "path":  "orig/MediaDlg.dfm.bak",
+                      "size_bytes":  1778,
+                      "sha256":  "2ec91f6f4c88a1b4e1c2ec84c9881e93fd6465fea453548d50ba20d15b2acbd4"
+                  },
+                  {
+                      "path":  "orig/MediaDlg.h",
+                      "size_bytes":  3237,
+                      "sha256":  "6e5bdc437cec96bd569d61ce83e6e81e4b7634d75712e8d2ab0e2c91bf9c1ae6"
+                  },
+                  {
+                      "path":  "orig/Mmana.bpr",
+                      "size_bytes":  2909,
+                      "sha256":  "fda3684c274dc08754ab7d245347fbfb682c871b773100bd0e4b8bffd140a077"
+                  },
+                  {
+                      "path":  "orig/Mmana.cbproj",
+                      "size_bytes":  21214,
+                      "sha256":  "c00b667f4ec37ed79b0619d436dab5384a8e56976e746e0893cf509642fc85a6"
+                  },
+                  {
+                      "path":  "orig/Mmana.cbproj.local",
+                      "size_bytes":  62,
+                      "sha256":  "31c1c103b8fe83597117e3a522cd6549a6ce8b7a533ef35a83b9a2af2f77a4ca"
+                  },
+                  {
+                      "path":  "orig/Mmana.cpp",
+                      "size_bytes":  2892,
+                      "sha256":  "543610f43889fcb7847ef8bca5b9a5de38e1841c411a2f0cc6050680db7bb989"
+                  },
+                  {
+                      "path":  "orig/Mmana.exe",
+                      "size_bytes":  4139008,
+                      "sha256":  "67d650a556b14825f9d9896b2be396cfa6f17a4fdafd08c5ee6c83cacaca17bd"
+                  },
+                  {
+                      "path":  "orig/Mmana.mak",
+                      "size_bytes":  2488,
+                      "sha256":  "d282edce1fc73d396ff58f6e5c811c62e686500f1d72706524d02c5808d9fed8"
+                  },
+                  {
+                      "path":  "orig/Mmana.map",
+                      "size_bytes":  246,
+                      "sha256":  "1438321e273d899750f95bff6298e2e76dacf2d3c1ea95236ec0a1741e7d17d7"
+                  },
+                  {
+                      "path":  "orig/Mmana.res",
+                      "size_bytes":  2384,
+                      "sha256":  "7847f9e99d45cf6b3a832764369e6473894322bb2a5634504185dfaa75bac184"
+                  },
+                  {
+                      "path":  "orig/Mmana_Icon.ico",
+                      "size_bytes":  1078,
+                      "sha256":  "60c5bab92203ba787ed8ddf2dbbb484eb9d183b07cb128ef3adb5c3b9228010c"
+                  },
+                  {
+                      "path":  "orig/Mmanam.rc",
+                      "size_bytes":  130,
+                      "sha256":  "98393510d306b01f1864b3ebdd99dd4543f5b5a697f12d9df7d8fac1a0aab708"
+                  },
+                  {
+                      "path":  "orig/Mmanam.res",
+                      "size_bytes":  2516,
+                      "sha256":  "82fd8fac7356143565db805f64ebf3d1854c0eb938370c4a9ace5ba45e33d5d5"
+                  },
+                  {
+                      "path":  "orig/MoveDlg.cpp",
+                      "size_bytes":  3788,
+                      "sha256":  "b463561f632ce986acb8434e9f9f755876daae24c8fea0f3a9669f37f7c396ce"
+                  },
+                  {
+                      "path":  "orig/MoveDlg.dfm",
+                      "size_bytes":  2050,
+                      "sha256":  "916ff9e7116b6013f9c2e7e7bc593f809ba8a665afa4544f62226ac5b4df67e9"
+                  },
+                  {
+                      "path":  "orig/MoveDlg.dfm.bak",
+                      "size_bytes":  1184,
+                      "sha256":  "403fe1cb0a0e458597c640f90323101d0f6be5bfccd3ad4d35615e4256304a1c"
+                  },
+                  {
+                      "path":  "orig/MoveDlg.h",
+                      "size_bytes":  2535,
+                      "sha256":  "4c10b924a00b9c18a9c135626feddc0ca2cdd09a7e1a8bf59022729e0433574e"
+                  },
+                  {
+                      "path":  "orig/NearSet.cpp",
+                      "size_bytes":  4195,
+                      "sha256":  "0c8e42bd27e01a082fc5185f9f7c352dc11784db3566c31b3cecbafd7b07550e"
+                  },
+                  {
+                      "path":  "orig/NearSet.dfm",
+                      "size_bytes":  4731,
+                      "sha256":  "318cd0a0841fa8e1f4c94051736dacda0ff89c80dd07f2b80e1733c71c048ba3"
+                  },
+                  {
+                      "path":  "orig/NearSet.dfm.bak",
+                      "size_bytes":  2537,
+                      "sha256":  "1b2fed755f54cc040362157b6eb6d6c9dc71515cec30508c6778ac6c26e2ed49"
+                  },
+                  {
+                      "path":  "orig/NearSet.h",
+                      "size_bytes":  2778,
+                      "sha256":  "b719117dea865c9988e13bbc52d5591c2768538b0d00e730eb9565586800d1db"
+                  },
+                  {
+                      "path":  "orig/OptDlg.cpp",
+                      "size_bytes":  41557,
+                      "sha256":  "2e2a24b817436a500f9b27afcbcf591aa7b7a44d71d39038a69e60eaf03fe3ad"
+                  },
+                  {
+                      "path":  "orig/OptDlg.dfm",
+                      "size_bytes":  53292,
+                      "sha256":  "d79d7d8e651ba5da24dec1390e3253bd89796c0187bf563c7e6b9d1cbcc9df57"
+                  },
+                  {
+                      "path":  "orig/OptDlg.dfm.bak",
+                      "size_bytes":  23259,
+                      "sha256":  "63e62154197e6fa1ed1721833fbf53311d127b027874ce51b8e7107d8a5f5e40"
+                  },
+                  {
+                      "path":  "orig/OptDlg.h",
+                      "size_bytes":  10319,
+                      "sha256":  "5c3e83ad811e0c8781b7b893a8319277cb1f8b2b2b8e8c3e54a3c2d0414a9ff2"
+                  },
+                  {
+                      "path":  "orig/Print.cpp",
+                      "size_bytes":  9365,
+                      "sha256":  "95d687e9b9a8921a8b3c0aa3e2fb2c06128a5f74c08283d9eee6cc153957dcef"
+                  },
+                  {
+                      "path":  "orig/Print.dfm",
+                      "size_bytes":  866,
+                      "sha256":  "654506b4e0bcd8b3382ff9955a5ba3fd6e9518e776b40d7a788f5254bce84111"
+                  },
+                  {
+                      "path":  "orig/Print.dfm.bak",
+                      "size_bytes":  600,
+                      "sha256":  "d8d804cc3be97ad64e23e8c93895168acf75c361e691156073acb073ec37ef7c"
+                  },
+                  {
+                      "path":  "orig/Print.h",
+                      "size_bytes":  3728,
+                      "sha256":  "182d1e6516826b8cb6800623ee6a64d4f64f725ab9ed1c8b6899b2ee2967c19f"
+                  },
+                  {
+                      "path":  "orig/README.md",
+                      "size_bytes":  1669,
+                      "sha256":  "b260a9c752fda9d0361b2f8cc1d86c92208595da14956c3409ed28a841282df5"
+                  },
+                  {
+                      "path":  "orig/ResCmp.cpp",
+                      "size_bytes":  10302,
+                      "sha256":  "cd94656e1f1b5a58e2ab0e93c57871aefdeac227102d64f4a80af3a7a77bb228"
+                  },
+                  {
+                      "path":  "orig/ResCmp.dfm",
+                      "size_bytes":  3650,
+                      "sha256":  "28ddf10766226ecc3018b74548a1d8624304907ef4fa9a724b3ce973d4bb07b0"
+                  },
+                  {
+                      "path":  "orig/ResCmp.dfm.bak",
+                      "size_bytes":  2207,
+                      "sha256":  "19cecba6d92a7c89e0afd961890a15659a4d6db24ae9921ce96a245f01ac5f46"
+                  },
+                  {
+                      "path":  "orig/ResCmp.h",
+                      "size_bytes":  3364,
+                      "sha256":  "4300c7f61f58f3529220fd394202df1eab2957a2d9101926047b3fef9b15db79"
+                  },
+                  {
+                      "path":  "orig/RotWire.cpp",
+                      "size_bytes":  2774,
+                      "sha256":  "4e66898d2db199f2a7d60e55a248f3c583a00fbebc3b571f89ae336afb4b1576"
+                  },
+                  {
+                      "path":  "orig/RotWire.dfm",
+                      "size_bytes":  1566,
+                      "sha256":  "81efa2ace2d2fab6eae93126278dccd52f84cde6a9ea58d1cfd329a08e8a3d33"
+                  },
+                  {
+                      "path":  "orig/RotWire.dfm.bak",
+                      "size_bytes":  936,
+                      "sha256":  "958ced6b8a26d904c38f40c0e8bc5ed70eab43019548fbd7779eb40d09bee7f6"
+                  },
+                  {
+                      "path":  "orig/RotWire.h",
+                      "size_bytes":  2541,
+                      "sha256":  "3bb5be7b06a3ff3160958ea77b3b9f6758f8417e822ed153ab0de22002f1845b"
+                  },
+                  {
+                      "path":  "orig/SBLine.bmp",
+                      "size_bytes":  246,
+                      "sha256":  "372c051fc321f91b7afe0c4d94846e73a192a2bd5704ac597537db3bee332294"
+                  },
+                  {
+                      "path":  "orig/SBLoop.bmp",
+                      "size_bytes":  246,
+                      "sha256":  "887feeb1350d5968566c2ce9ad79d8c8a2ce45c69924a0ee791c02ca0b390957"
+                  },
+                  {
+                      "path":  "orig/SBOrg.bmp",
+                      "size_bytes":  246,
+                      "sha256":  "2c4cda6acc99b196844ed1ef1248abe4ec29b3bf3c7d702216886b17132c3a19"
+                  },
+                  {
+                      "path":  "orig/SBSel.bmp",
+                      "size_bytes":  246,
+                      "sha256":  "b39de0fc0ff46dee571777bcea8420b7514a350a23813218a09f970ce40da3a1"
+                  },
+                  {
+                      "path":  "orig/SBView.bmp",
+                      "size_bytes":  246,
+                      "sha256":  "479d1872c32a7c3f5d1f00ca430dbfda8b4dde43c5b561f7fa9cfc46192c6bc9"
+                  },
+                  {
+                      "path":  "orig/StackDlg.cpp",
+                      "size_bytes":  7084,
+                      "sha256":  "bf81e20b2235fd5b724d05c61fd94a59b1ff3419eb1391fcd1c8676b82f50251"
+                  },
+                  {
+                      "path":  "orig/StackDlg.dfm",
+                      "size_bytes":  3502,
+                      "sha256":  "d39bc57aff5d508948fa4da3a75e9157d4c3988ebe033dbac749a4d61e13edbf"
+                  },
+                  {
+                      "path":  "orig/StackDlg.dfm.bak",
+                      "size_bytes":  1963,
+                      "sha256":  "133562ee4c8b8fd16114de3934bf1f0ccb698f4e1f43b1c8b7f5c09827d8a43a"
+                  },
+                  {
+                      "path":  "orig/StackDlg.h",
+                      "size_bytes":  2940,
+                      "sha256":  "4a676884af18849a29d97e2a4746c727dcb914aa485a7bca6fddb19cd65ae62e"
+                  },
+                  {
+                      "path":  "orig/Stub.bmp",
+                      "size_bytes":  6918,
+                      "sha256":  "e56bc9bbe17d945bcf6a09828fb68b6d35d352bd94c03411bd0c32806ceeba93"
+                  },
+                  {
+                      "path":  "orig/TextEdit.cpp",
+                      "size_bytes":  3860,
+                      "sha256":  "dbbc68cbe8a098baf520dc2e6a31160723523abfd7a61062424ab3766cbe09d8"
+                  },
+                  {
+                      "path":  "orig/TextEdit.dfm",
+                      "size_bytes":  1648,
+                      "sha256":  "15362c7594cb8d61e20be0c7e0f4044d60c91c935cb618ad15f45d34342ac5fa"
+                  },
+                  {
+                      "path":  "orig/TextEdit.dfm.bak",
+                      "size_bytes":  1038,
+                      "sha256":  "3870b088b03439a7a515cda90ef55f0fc0755adf764bc16219b6016d77569773"
+                  },
+                  {
+                      "path":  "orig/TextEdit.h",
+                      "size_bytes":  2685,
+                      "sha256":  "ae152cfb1c9cf9fce4a1e77a3210379ab425a360888c63603a54aa2360e86f6b"
+                  },
+                  {
+                      "path":  "orig/TriEdit.cpp",
+                      "size_bytes":  6209,
+                      "sha256":  "ade424788ffd2bbe828a5dce879473776916e6932b6cd6eaf5717782d12362ec"
+                  },
+                  {
+                      "path":  "orig/TriEdit.dfm",
+                      "size_bytes":  3068,
+                      "sha256":  "49b272133ac2f5e5bf41fcd0d4366f9b934009a1ba530b7bd452a0c9f7063e3e"
+                  },
+                  {
+                      "path":  "orig/TriEdit.dfm.bak",
+                      "size_bytes":  1754,
+                      "sha256":  "599dd83c37ac63508258eaf9614c03df3d986e52c764f7422d30499d5a509909"
+                  },
+                  {
+                      "path":  "orig/TriEdit.h",
+                      "size_bytes":  1930,
+                      "sha256":  "109794d1dd3d430d871d021f09ec0f0f599e119ed57e09a37f82891e1cb9f91c"
+                  },
+                  {
+                      "path":  "orig/ValRep.cpp",
+                      "size_bytes":  5551,
+                      "sha256":  "905a0946674a2028018c67e8fc6dac2eb0a4c4ef2a2daabb8607cc161060d913"
+                  },
+                  {
+                      "path":  "orig/ValRep.dfm",
+                      "size_bytes":  2065,
+                      "sha256":  "b1449a006e9622f5741bd3c8e5344d5dd2c1db64ecd012e2669fb25e949b3a67"
+                  },
+                  {
+                      "path":  "orig/ValRep.dfm.bak",
+                      "size_bytes":  1185,
+                      "sha256":  "05426f9b334327761d6c134071eb1e04b5fc5d7e629aac5db7d2ec21e78a740e"
+                  },
+                  {
+                      "path":  "orig/ValRep.h",
+                      "size_bytes":  2545,
+                      "sha256":  "c3faaccd9ae72b4d85f0ea0924f212b20c57366f7f0914fe379bd1dfe212a0fd"
+                  },
+                  {
+                      "path":  "orig/VerDsp.cpp",
+                      "size_bytes":  1718,
+                      "sha256":  "3e2d33e8a8ff055d29b0f04f85d384bb3fb5f60d3bcbb708df99e92067835773"
+                  },
+                  {
+                      "path":  "orig/VerDsp.dfm",
+                      "size_bytes":  3542,
+                      "sha256":  "b5b1b110ec2f71725beb941144f3357e707b1c7c9cc158ee02c24eefe1ec6833"
+                  },
+                  {
+                      "path":  "orig/VerDsp.dfm.bak",
+                      "size_bytes":  1784,
+                      "sha256":  "4058ce2496eebb7acc0e5d3301a2a1eddc57a7e97174f1cd3e9adf77e32ebd28"
+                  },
+                  {
+                      "path":  "orig/VerDsp.h",
+                      "size_bytes":  2296,
+                      "sha256":  "3a8dea9efa4e76d5034ef126fedeaa00a42a52f4df976f9efb8ebd407e692256"
+                  },
+                  {
+                      "path":  "orig/WComb.cpp",
+                      "size_bytes":  7422,
+                      "sha256":  "cb393f63fd71236006024f7a352e4959bce7b81c6a8e81377d08ab93fa4a3ef4"
+                  },
+                  {
+                      "path":  "orig/WComb.dfm",
+                      "size_bytes":  1859,
+                      "sha256":  "b65d535e142b9e6d946fe466c7bc9fa0556694bc963831b5460c1a3186286881"
+                  },
+                  {
+                      "path":  "orig/WComb.dfm.bak",
+                      "size_bytes":  1132,
+                      "sha256":  "e39fe2f4a91c57e2e4bc9f4d30328a30ab65e0d77238e1337da369498bc366dd"
+                  },
+                  {
+                      "path":  "orig/WComb.h",
+                      "size_bytes":  2994,
+                      "sha256":  "d097939e8b2e7d97d688053809c63a971c1af144ca16616c6bdbc074a7328a96"
+                  },
+                  {
+                      "path":  "orig/WcombDsp.cpp",
+                      "size_bytes":  3250,
+                      "sha256":  "0d123f2004fefa9aec8533d6a02694e308f1c6c8ed544c467134d290b1665f8d"
+                  },
+                  {
+                      "path":  "orig/WcombDsp.dfm",
+                      "size_bytes":  1502,
+                      "sha256":  "84fcfa109c0da3f8964b13ea78af2e9d8283f96ceadf07e8e075c25e79c7645d"
+                  },
+                  {
+                      "path":  "orig/WcombDsp.dfm.bak",
+                      "size_bytes":  874,
+                      "sha256":  "dea44adf939106345c95ae83bd2259d67ee699337d2ab5d8ab8199c35f1a969c"
+                  },
+                  {
+                      "path":  "orig/WcombDsp.h",
+                      "size_bytes":  2459,
+                      "sha256":  "674e3e2604e91c4f6075b92e8df0f11d41c1192bb2e0b723f437fb346f071c24"
+                  },
+                  {
+                      "path":  "orig/WireCad.cpp",
+                      "size_bytes":  91256,
+                      "sha256":  "9d206949ec4c1216a6378d881613f3a4342516927bda9d37448c1d35a92c441b"
+                  },
+                  {
+                      "path":  "orig/WireCad.dfm",
+                      "size_bytes":  15488,
+                      "sha256":  "819972aebcf72cb11767963d483f190cd55600645cc4ef74a70e9cbe22719c81"
+                  },
+                  {
+                      "path":  "orig/WireCad.dfm.bak",
+                      "size_bytes":  8172,
+                      "sha256":  "53e19149ce2629ddd11bba460d8b4bb3425c6e3402b68cedbed6ec886740696d"
+                  },
+                  {
+                      "path":  "orig/WireCad.h",
+                      "size_bytes":  11688,
+                      "sha256":  "b45a0f62c96283727cfff5bf72245a5cb679280fbc479d34a3c464bdbce62214"
+                  },
+                  {
+                      "path":  "orig/WireEdit.cpp",
+                      "size_bytes":  10481,
+                      "sha256":  "524566fb4b1e26c564e8fca3589780544747f31aea34a2b72bfce55347ff6122"
+                  },
+                  {
+                      "path":  "orig/WireEdit.dfm",
+                      "size_bytes":  7206,
+                      "sha256":  "ffc9bda7a637b3c5a43a0964498b1ca8ff2194f6e8d8a1bc5d8febe950c229cc"
+                  },
+                  {
+                      "path":  "orig/WireEdit.dfm.bak",
+                      "size_bytes":  3772,
+                      "sha256":  "8d6c5c608e292e0905987e4919fe2417cbf23a406b1575211812907fe300619d"
+                  },
+                  {
+                      "path":  "orig/WireEdit.h",
+                      "size_bytes":  3814,
+                      "sha256":  "bc13260941ee24beea5503fed8a75df3731a27cfb78a59d375dba9960ced8ff0"
+                  },
+                  {
+                      "path":  "orig/WireScl.cpp",
+                      "size_bytes":  3575,
+                      "sha256":  "a405b91e9815e74762d3f73ff8dd27876752ac8bc5043ef11cc51dcc88636b3f"
+                  },
+                  {
+                      "path":  "orig/WireScl.dfm",
+                      "size_bytes":  3046,
+                      "sha256":  "7faeb847402592a8641f36c69e874951a5060d9690873fb96579bbdb4f5218a6"
+                  },
+                  {
+                      "path":  "orig/WireScl.dfm.bak",
+                      "size_bytes":  1707,
+                      "sha256":  "1b59788375755bf4ec6656535143e9aae352658f1b073ab70baa05618b202319"
+                  },
+                  {
+                      "path":  "orig/WireScl.h",
+                      "size_bytes":  2780,
+                      "sha256":  "ab3f1cf3c2fdd8dd2577f8395125c324807b9952d8612b68263e85d5dabfb7fb"
+                  },
+                  {
+                      "path":  "orig/append.txt",
+                      "size_bytes":  28031,
+                      "sha256":  "01637a956add271311b5672451e898343a1836a6610a50341f8b7ad78c796e79"
+                  },
+                  {
+                      "path":  "orig/install.txt",
+                      "size_bytes":  979,
+                      "sha256":  "8286ba4782eccd4f97319cf0e74ca2d91404e874c0b1382a829f93154c923fdc"
+                  },
+                  {
+                      "path":  "orig/memo.txt",
+                      "size_bytes":  549,
+                      "sha256":  "3c28c0ba23e4208c364a1b6c4017093cd4eb405e3a5f4d98037d048edd1ab1b6"
+                  },
+                  {
+                      "path":  "orig/mininec3.cpp",
+                      "size_bytes":  60977,
+                      "sha256":  "de19511a9b6d0e50d4d792cd1b5d286535126aa90dedcad4952db3f638fcbc98"
+                  },
+                  {
+                      "path":  "orig/mininec3.h",
+                      "size_bytes":  1797,
+                      "sha256":  "e431d6b56f8b7aebd1d870f27448f856d2b149a35d753abcfb58023ac7103e6a"
+                  },
+                  {
+                      "path":  "orig/mmana.txt",
+                      "size_bytes":  54679,
+                      "sha256":  "4a419b9c374033024c47d1556402c4b176be90e266381ce6483d66f953b68e59"
+                  }
+              ]
+}

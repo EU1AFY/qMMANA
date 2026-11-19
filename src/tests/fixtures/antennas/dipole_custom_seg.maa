@@ -1,0 +1,18 @@
+D04 dipole explicit taper pair
+*
+14.15
+*** Wires ***
+1
+0,-5.1,0,0,5.1,0,0.001,400,40
+*** Sources ***
+1,0
+w1c,0,10
+*** Loads ***
+0,1
+*** Segmentation ***
+400,40,2,1
+*** Environment ***
+0,0,0,50,120,60,0
+### Comments ###
+The last two wire fields are a DM1,DM2 pair encoded by the legacy parser.
+Do not treat the ninth field as a second wire or ignore it.

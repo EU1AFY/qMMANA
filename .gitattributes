@@ -1,0 +1,3 @@
+# Preserve the bytes of reference inputs hashed by baseline/cases.json.
+/src/tests/fixtures/**/*.maa text eol=lf
+/src/tests/baseline/baseline_profile.ini text eol=lf

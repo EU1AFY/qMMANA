@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "evidence_kind": "external_solver",
+  "capture_date": "2026-11-25",
+  "comparison_date": "2026-11-26",
+  "timezone": "Europe/Minsk",
+  "case_count": 721,
+  "basic_archive": "basic-results.zip",
+  "basic_archive_sha256": "fa81a062de3a771b5475265f6bc6d46de1cd25de75c1b49579e5c5e16ec4352e",
+  "manifest_sha256": "9676f7859a025cc595ad59cff7e02c77fa899372e1ccdcf67518b79911cf2e15",
+  "reference_implementation": {
+    "name": "MMANA-GAL Basic",
+    "version": "3.5.3.82",
+    "sha256": "ab0b6122bc4c85e9e37e2faf206ea02333f3bee09b094d997e9cbff6770459d7",
+    "distribution_binaries_sha256": {
+      "FFSolver.exe": "5f432fd847f986c8042bba60a7b5f36795e87e0645412b74dc98a5b14d71111b",
+      "MMFarField.exe": "de359d7b6da7e3e05533da1c103319aef8b34c1d9e576b2b7ed65bcc7a40ca34"
+    },
+    "profile": "basic-profile.ini",
+    "export": "Save far field, MMANA Res4.00"
+  },
+  "inputs": {
+    "root": "ANT",
+    "manifest": "manifest.json",
+    "model_hashes": "SHA-256 of the captured CRLF bytes",
+    "excluded": [
+      "My/",
+      "Short/L/Vert+L145&435.maa"
+    ]
+  },
+  "impedance_table_hashes": "SHA-256 after CRLF to LF conversion",
+  "impedance_tables": {
+    "HF multibands/Ant+tuner/dip4010.nwl": "5fd81c7c101366166d9966b0eb07bca3bae760b2a9afa9ee58fb8320bffeec15",
+    "HF multibands/Ant+tuner/dip8010.nwl": "b48dff9a46ef23c8f006de9f2a31c3227338b2278d6b3f9fcc33c070c7ca73e4",
+    "HF multibands/Ant+tuner/dip8010_1.nwl": "8480e68fd301a73e14a4a6968879f832114c933a760b4e57f6f489c8199db44f",
+    "HF multibands/Ant+tuner/ua1dz.nwl": "823f51333f2cee066eda900eca1b58718c428bc4a51294fc526e984ac0dadd54",
+    "HF multibands/Ant+tuner/warc.nwl": "409d3cf2bb58bec86b3e642e82f05502d1e90f1c293e86b234515e9813544230",
+    "HF multibands/HF beams/3EL20.nwl": "b5104e68fd68c2eb48062cbda98f04b08cda682c89a78b2eabb95875217fae0a"
+  },
+  "ground_medium": {
+    "relative_permittivity": 13,
+    "conductivity_s_m": 0.005
+  },
+  "historical_comparison": {
+    "candidate": "qMMANA 0.1.0",
+    "configuration": "Release MSVC x64",
+    "cli_sha256": "f777e8ff79da468b03802c4aa5e8c1aa148ef63de44fdb8baeec6532f5b330fc",
+    "git_commit_before_local_fix": "89608ea3580c13a81e0425e953ce71ae7f64e37a",
+    "modified_source_sha256": {
+      "src/core/legacy/mininec.cpp": "8bc3122d24c22c5ab4d7d2d30624e1dab9eda95274eadb5f4a1f007943e27589"
+    },
+    "cli_options": [
+      "--ground-medium",
+      "13",
+      "0.005",
+      "--pattern-step",
+      "1",
+      "--pattern",
+      "--currents"
+    ],
+    "pulse_limit": {
+      "default": 1280,
+      "if_basic_pulses_above_1280": 8192
+    },
+    "csv": "comparison.csv",
+    "report": "comparison.md"
+  }
+}

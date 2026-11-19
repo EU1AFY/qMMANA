@@ -1,5 +1,11 @@
-/orig
 /.agents
 /AGENTS.md
-/.gitattributes
-/dev.txt
+/.github
+/build/
+/deploy/
+/deploy.stage-*/
+/deploy.previous-*/
+/src/CMakeUserPresets.json
+/.vscode
+/.package_gui.ps1
+/.deploy_gui.bat

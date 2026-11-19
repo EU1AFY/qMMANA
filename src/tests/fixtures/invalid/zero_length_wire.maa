@@ -1,0 +1,19 @@
+V01 zero length wire diagnostic
+*
+14.15
+*** Wires ***
+1
+0,0,0,0,0,0,0.001,20
+*** Sources ***
+1,0
+w1c,0,10
+*** Loads ***
+0,1
+*** Segmentation ***
+400,40,2,1
+*** Environment ***
+0,0,0,50,120,60,0
+### Comments ###
+Intentional geometry error for the error-then-valid-model scenario.
+InitAntData contains a zero-length check before matrix calculation.
+This is not a numerical reference antenna or a damaged binary file.

@@ -1,0 +1,20 @@
+P01 two dipoles quadrature feeds
+*
+14.15
+*** Wires ***
+2
+-2,-5.1,0,-2,5.1,0,0.001,20
+2,-5.1,0,2,5.1,0,0.001,20
+*** Sources ***
+2,0
+w1c,0,10
+w2c,90,10
+*** Loads ***
+0,1
+*** Segmentation ***
+400,40,2,1
+*** Environment ***
+0,0,0,50,120,60,0
+### Comments ###
+Automatic voltage is disabled: each source is 1 V, with phases 0 and 90 degrees.
+Capture both source impedances from calculation log; RESL stores only the first.

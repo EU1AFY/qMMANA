@@ -1,0 +1,38 @@
+# qMMANA
+
+qMMANA is a Qt 6 version of MMANA, based on [MMANA 1.77](https://github.com/ja7ude/MMANA),
+a program for antenna modeling and analysis.
+
+We thank Makoto Mori (**JE3HHT**) for creating the original MMANA.
+
+## Build and run
+
+You need a C++20 compiler, CMake 3.24 or later, Ninja, and Qt 6.2 or later
+with Widgets and PrintSupport. Start in the repository root.
+
+### Windows x64
+
+Install Visual Studio with the **Desktop development with C++** workload and
+a Qt kit for MSVC x64. Open `cmd.exe` and set `QT_ROOT` to the Qt kit directory
+that contains the `bin` and `lib` folders.
+
+```bat
+set "QT_ROOT=C:\Qt\6.8.3\msvc2022_64"
+set "Qt6_DIR=%QT_ROOT%\lib\cmake\Qt6"
+build_gui.bat gui-release
+set "PATH=%QT_ROOT%\bin;%PATH%"
+build\gui-release\bin\qmmana.exe
+```
+
+### Ubuntu 24.04
+
+```bash
+sudo apt update
+sudo apt install build-essential cmake ninja-build qt6-base-dev
+cd src
+cmake --preset gui-release
+cmake --build --preset gui-release --target qmmana_gui
+../build/gui-release/bin/qmmana_gui
+```
+
+For more build options, see [BUILDING.txt](src/BUILDING.txt) (in Russian).

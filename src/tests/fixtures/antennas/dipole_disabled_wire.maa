@@ -1,0 +1,19 @@
+E02 dipole with disabled wire
+*
+14.15
+*** Wires ***
+2
+0,-5.1,0,0,5.1,0,0.001,20
+4,-2,1,4,2,1,0,10
+*** Sources ***
+1,0
+w1c,0,10
+*** Loads ***
+0,1
+*** Segmentation ***
+400,40,2,1
+*** Environment ***
+0,0,0,50,120,60,0
+### Comments ###
+Second wire has R=0 and must be excluded by SetWZ.
+The active geometry and source are intended to match D01.

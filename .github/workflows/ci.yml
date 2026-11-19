@@ -1,0 +1,129 @@
+name: Build and regression
+
+'on':
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      sanitizers:
+        description: Run the Linux sanitizer configurations
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux Qt Debug
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: src
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y ninja-build libgtest-dev qt6-base-dev python3
+      - name: Configure and build
+        run: |
+          cmake --preset gui-tests-debug
+          cmake --build --preset gui-tests-debug --parallel 2
+      - name: Check document handling and calculation lifecycle
+        run: ctest --preset gui-tests-debug --no-tests=error -R '^(io\.MaaCodec\.|core\.(CalculationRunner|SolverCancellation)\.|ui\.MainWindow\.)'
+      - name: Run the full regression suite
+        run: ctest --preset gui-tests-debug --no-tests=error
+
+  windows:
+    name: Windows x64 Qt Debug and Release
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Qt 6.8.3
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
+        with:
+          version: '6.8.3'
+          arch: win64_msvc2022_64
+          archives: qtbase
+      - name: Build and check Debug
+        shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64 || exit /b 1
+          cmake -S src/3rdparty/googletest -B build/gtest-ci -G Ninja -DCMAKE_BUILD_TYPE=Debug -Dgtest_force_shared_crt=ON -DBUILD_GMOCK=OFF "-DCMAKE_INSTALL_PREFIX=%GITHUB_WORKSPACE%\build\deps\gtest-ci" || exit /b 1
+          cmake --build build/gtest-ci --target install --parallel 2 || exit /b 1
+          cd src || exit /b 1
+          cmake --preset gui-tests-debug "-DQt6_DIR=%QT_ROOT_DIR%\lib\cmake\Qt6" "-DGTest_DIR=%GITHUB_WORKSPACE%\build\deps\gtest-ci\lib\cmake\GTest" || exit /b 1
+          cmake --build --preset gui-tests-debug --parallel 2 || exit /b 1
+          ctest --preset gui-tests-debug --no-tests=error -R "^(io\.MaaCodec\.|core\.(CalculationRunner|SolverCancellation)\.|ui\.MainWindow\.)" || exit /b 1
+          ctest --preset gui-tests-debug --no-tests=error || exit /b 1
+      - name: Check Debug numerical baseline
+        run: python src/tests/baseline/verify_stage4.py build/gui-tests-debug/bin/qmmana_cli.exe
+      - name: Build Release
+        working-directory: src
+        shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64 || exit /b 1
+          cmake -P cmake/PrepareSleef.cmake || exit /b 1
+          cmake --preset gui-release "-DQt6_DIR=%QT_ROOT_DIR%\lib\cmake\Qt6" || exit /b 1
+          cmake --build --preset gui-release --parallel 2 || exit /b 1
+      - name: Check Release numerical baseline
+        run: |
+          python src/tests/baseline/verify_stage4.py build/gui-release/bin/qmmana_cli.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python src/tests/baseline/verify_basic_catalog.py --cli build/gui-release/bin/qmmana_cli.exe --antenna-root ANT
+      - name: Package Release
+        shell: powershell
+        run: |
+          $env:QMMANA_QT_ROOT = $env:QT_ROOT_DIR
+          .\package_gui.ps1
+      - name: Verify the Windows package
+        shell: powershell
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path 'build/packages/qmmana-windows-x64.zip').Path)
+          try {
+            $entries = $zip.Entries | ForEach-Object { $_.FullName.Replace('\', '/') }
+            foreach ($file in @('qmmana.exe', 'platforms/qwindows.dll', 'Qt6PrintSupport.dll', 'msvcp140.dll', 'SLEEF-LICENSE.txt')) {
+              if ($entries -notcontains "qmmana-windows-x64/$file") {
+                throw "Missing $file in the Windows package."
+              }
+            }
+          } finally {
+            $zip.Dispose()
+          }
+
+  sanitizers:
+    name: Linux ${{ matrix.preset }}
+    if: github.event_name == 'workflow_dispatch' && inputs.sanitizers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [asan-ubsan, tsan]
+    defaults:
+      run:
+        working-directory: src
+    env:
+      CXX: clang++-18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y clang-18 libclang-rt-18-dev ninja-build libgtest-dev python3
+      - name: Configure and build
+        run: |
+          cmake --preset ${{ matrix.preset }}
+          cmake --build --preset ${{ matrix.preset }} --parallel 2
+      - name: Run instrumented regression tests
+        run: ctest --preset ${{ matrix.preset }}

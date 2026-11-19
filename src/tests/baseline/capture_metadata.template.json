@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "status": "pending_validation",
+  "evidence_kind": null,
+  "reference_implementation": {
+    "name": null,
+    "version_or_revision": null,
+    "source_url_or_path": null,
+    "input_mapping": null,
+    "local_execution_performed": null
+  },
+  "case_id": null,
+  "run_id": null,
+  "captured_at_with_offset": null,
+  "operator": null,
+  "source_snapshot_sha256": null,
+  "executable": {
+    "sha256": null,
+    "size_bytes": null,
+    "reported_version": null,
+    "origin": null,
+    "source_correspondence": "unverified"
+  },
+  "runtime": {
+    "os": null,
+    "os_architecture": null,
+    "process_architecture": null,
+    "numeric_locale": null,
+    "text_code_page": null,
+    "working_directory": null,
+    "launch_arguments": null
+  },
+  "input": {
+    "path": null,
+    "sha256": null,
+    "ini_before_launch_sha256": null
+  },
+  "effective_inputs": {
+    "design_frequency_mhz": null,
+    "calculation_frequency_mhz": null,
+    "environment_type": null,
+    "antenna_height_m": null,
+    "wire_material_index": null,
+    "reference_resistance_ohm": null,
+    "reference_reactance_ohm": null,
+    "fbr_horizontal_deg": null,
+    "fbr_vertical_deg": null,
+    "pmax_requested": null,
+    "pmax_allocated": null,
+    "media": null,
+    "ground_screen": null,
+    "segmentation": null,
+    "stack": null,
+    "sources_before_expansion": null,
+    "sources_after_expansion": null,
+    "loads": null,
+    "cauto": null,
+    "loads_enabled": null,
+    "fix_free_angle": null,
+    "polarization_wave_index": null,
+    "rmd_sel": null,
+    "rmd_m": null,
+    "pattern_mode": null,
+    "pattern_step_deg": null,
+    "horizontal_slice_elevation_deg": null,
+    "expanded_wire_count": null,
+    "pulse_count": null,
+    "far_field_grid": null,
+    "near_field_grid": null,
+    "near_field_power_w": null
+  },
+  "observations": {
+    "calculation_succeeded": null,
+    "diagnostics": null,
+    "metrics": null,
+    "export_precision": null,
+    "repeatability": null
+  },
+  "artifacts": null,
+  "review": {
+    "reviewed_at_with_offset": null,
+    "reviewer": null,
+    "inputs_confirmed": null,
+    "artifacts_confirmed": null,
+    "repeatability_confirmed": null,
+    "tolerances_calibrated": null,
+    "notes": null
+  }
+}

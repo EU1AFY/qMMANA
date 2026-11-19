@@ -1,0 +1,946 @@
+{
+    "schema_version":  2,
+    "prepared_date":  "2026-11-19",
+    "timezone":  "Europe/Minsk",
+    "status":  "prepared_not_executed",
+    "evidence_method":  "Fixtures authored from source contracts and statically reviewed; application acceptance and numerical results are unverified.",
+    "path_base":  "directory containing cases.json",
+    "provenance":  "provenance.json",
+    "source_snapshot_sha256":  "8308c7e87f9820cb34b1c6d7e23f36586d44225430dffb48a862dc980e4d07ec",
+    "capture_protocol":  "reference_protocol.txt",
+    "metadata_template":  "capture_metadata.template.json",
+    "defaults":  {
+                     "design_frequency_mhz":  14.15,
+                     "calculation_frequency_mhz":  14.15,
+                     "cauto":  0,
+                     "loads_enabled":  true,
+                     "reference_resistance_ohm":  50,
+                     "reference_reactance_ohm":  0,
+                     "fbr_horizontal_deg":  120,
+                     "fbr_vertical_deg":  60,
+                     "wire_material_index":  0,
+                     "segmentation":  {
+                                          "DM1":  400,
+                                          "DM2":  40,
+                                          "SC":  2,
+                                          "EC":  1,
+                                          "per_wire_SEG":  "from fixture"
+                                      },
+                     "pmax_requested":  1280,
+                     "fix_free_angle":  true,
+                     "polarization_wave_index":  2,
+                     "polarization_wave_meaning":  "TOTAL display; far-field CSV always contains VERT, HORI, TOTAL",
+                     "pattern_mode":  "CalCurrent",
+                     "pattern_step_deg":  1,
+                     "near_field_grid":  null,
+                     "seed_ini":  "baseline_profile.ini",
+                     "media":  [
+                                   {
+                                       "relative_permittivity":  13,
+                                       "conductivity_s_per_m":  0.005,
+                                       "boundary_coordinate_m":  1E-99,
+                                       "boundary_height_m":  1E-99,
+                                       "boundary_value_meaning":  "NULLV sentinel, not physical zero"
+                                   }
+                               ],
+                     "ground_screen":  {
+                                           "enabled":  false,
+                                           "radial_count":  0,
+                                           "radius_m":  0
+                                       }
+                 },
+    "far_field_grids":  {
+                            "free_space":  {
+                                               "azimuth_start_deg":  0,
+                                               "azimuth_step_deg":  5,
+                                               "azimuth_count":  72,
+                                               "zenith_start_deg":  0,
+                                               "zenith_step_deg":  5,
+                                               "zenith_count":  37,
+                                               "expected_data_rows":  2664
+                                           },
+                            "ground":  {
+                                           "azimuth_start_deg":  0,
+                                           "azimuth_step_deg":  5,
+                                           "azimuth_count":  72,
+                                           "zenith_start_deg":  0,
+                                           "zenith_step_deg":  5,
+                                           "zenith_count":  19,
+                                           "expected_data_rows":  1368
+                                       }
+                        },
+    "near_field_grids":  {
+                             "off_wire_points":  {
+                                                     "x_start_m":  2,
+                                                     "x_step_m":  1,
+                                                     "x_count":  3,
+                                                     "y_start_m":  0,
+                                                     "y_step_m":  1,
+                                                     "y_count":  2,
+                                                     "z_start_m":  1,
+                                                     "z_step_m":  1,
+                                                     "z_count":  2,
+                                                     "expected_points":  12,
+                                                     "expected_component_rows_per_field":  36,
+                                                     "field_types":  [
+                                                                         "E",
+                                                                         "H"
+                                                                     ],
+                                                     "normalization":  "RMS after scaling to requested accepted power"
+                                                 }
+                         },
+    "cases":  [
+                  {
+                      "case_id":  "D01",
+                      "model":  "../fixtures/antennas/dipole_manual.maa",
+                      "model_sha256":  "e75ee0c9f2aac335702ebc9db7021509300d7be5543e075fc6d886c949f1c85e",
+                      "required_for_stage_1":  true,
+                      "coverage":  [
+                                       "dipole",
+                                       "manual_uniform"
+                                   ],
+                      "source_derived_parse_contract":  {
+                                                            "wire_count":  1,
+                                                            "source_count":  1,
+                                                            "load_count":  0
+                                                        },
+                      "overrides":  {
+                                        "environment_type":  0,
+                                        "antenna_height_m":  0,
+                                        "far_field_grid":  "free_space",
+                                        "near_field_grid":  "off_wire_points",
+                                        "near_field_power_w":  1
+                                    },
+                      "capture_directory_pattern":  "captured/{case_id}/{run_id}/",
+                      "required_artifact_names":  [
+                                                      "input.maa",
+                                                      "metadata.json",
+                                                      "calculation.json",
+                                                      "currents.csv",
+                                                      "far_field.csv",
+                                                      "near_e.csv",
+                                                      "near_h.csv"
+                                                  ],
+                      "expected":  {
+                                       "status":  "pending_validation",
+                                       "metrics":  null,
+                                       "artifacts":  null,
+                                       "repeatability":  null,
+                                       "original_binary_reference_status":  "unavailable"
+                                   },
+                      "original_artifact_names_if_available":  [
+                                                                   "input.maa",
+                                                                   "original_saved.maa",
+                                                                   "effective.Mmana.ini",
+                                                                   "metadata.json",
+                                                                   "result.mab",
+                                                                   "calculation.txt",
+                                                                   "currents.csv",
+                                                                   "far_field.csv",
+                                                                   "near_e.csv",
+                                                                   "near_h.csv"
+                                                               ]
+                  },
+                  {
+                      "case_id":  "D02",
+                      "model":  "../fixtures/antennas/dipole_auto.maa",
+                      "model_sha256":  "feab4bb75335dfbd9cc088d843f3826704a658881bc657f0b9ac92336c25e480",
+                      "required_for_stage_1":  true,
+                      "coverage":  [
+                                       "dipole",
+                                       "automatic_uniform"
+                                   ],
+                      "source_derived_parse_contract":  {
+                                                            "wire_count":  1,
+                                                            "source_count":  1,
+                                                            "load_count":  0
+                                                        },
+                      "overrides":  {
+                                        "environment_type":  0,
+                                        "antenna_height_m":  0,
+                                        "far_field_grid":  "free_space"
+                                    },
+                      "capture_directory_pattern":  "captured/{case_id}/{run_id}/",
+                      "required_artifact_names":  [
+                                                      "input.maa",
+                                                      "metadata.json",
+                                                      "calculation.json",
+                                                      "currents.csv",
+                                                      "far_field.csv"
+                                                  ],
+                      "expected":  {
+                                       "status":  "pending_validation",
+                                       "metrics":  null,
+                                       "artifacts":  null,
+                                       "repeatability":  null,
+                                       "original_binary_reference_status":  "unavailable"
+                                   },
+                      "original_artifact_names_if_available":  [
+                                                                   "input.maa",
+                                                                   "original_saved.maa",
+                                                                   "effective.Mmana.ini",
+                                                                   "metadata.json",
+                                                                   "result.mab",
+                                                                   "calculation.txt",
+                                                                   "currents.csv",
+                                                                   "far_field.csv"
+                                                               ]
+                  },
+                  {
+                      "case_id":  "D03",
+                      "model":  "../fixtures/antennas/dipole_taper.maa",
+                      "model_sha256":  "c7ea404b769a725b27bfaad3f1b2edc95b31a9eaa6f23f4d534007bca6cfad71",
+                      "required_for_stage_1":  true,
+                      "coverage":  [
+                                       "dipole",
+                                       "symmetric_taper"
+                                   ],
+                      "source_derived_parse_contract":  {
+                                                            "wire_count":  1,
+                                                            "source_count":  1,
+                                                            "load_count":  0
+                                                        },
+                      "overrides":  {
+                                        "environment_type":  0,
+                                        "antenna_height_m":  0,
+                                        "far_field_grid":  "free_space"
+                                    },
+                      "capture_directory_pattern":  "captured/{case_id}/{run_id}/",
+                      "required_artifact_names":  [
+                                                      "input.maa",
+                                                      "metadata.json",
+                                                      "calculation.json",
+                                                      "currents.csv",
+                                                      "far_field.csv"
+                                                  ],
+                      "expected":  {
+                                       "status":  "pending_validation",
+                                       "metrics":  null,
+                                       "artifacts":  null,
+                                       "repeatability":  null,
+                                       "original_binary_reference_status":  "unavailable"
+                                   },
+                      "original_artifact_names_if_available":  [
+                                                                   "input.maa",
+                                                                   "original_saved.maa",
+                                                                   "effective.Mmana.ini",
+                                                                   "metadata.json",
+                                                                   "result.mab",
+                                                                   "calculation.txt",
+                                                                   "currents.csv",
+                                                                   "far_field.csv"
+                                                               ]
+                  },
+                  {
+                      "case_id":  "D04",
+                      "model":  "../fixtures/antennas/dipole_custom_seg.maa",
+                      "model_sha256":  "e62b579ec6bd82bbdb441798f41ae04eb45aafb9aa1cebcaf5b7cd5ce6729977",
+                      "required_for_stage_1":  true,
+                      "coverage":  [
+                                       "dipole",
+                                       "packed_taper_pair"
+                                   ],
+                      "source_derived_parse_contract":  {
+                                                            "wire_count":  1,
+                                                            "source_count":  1,
+                                                            "load_count":  0
+                                                        },
+                      "overrides":  {
+                                        "environment_type":  0,
+                                        "antenna_height_m":  0,
+                                        "far_field_grid":  "free_space"
+                                    },
+                      "capture_directory_pattern":  "captured/{case_id}/{run_id}/",
+                      "required_artifact_names":  [
+                                                      "input.maa",
+                                                      "metadata.json",
+                                                      "calculation.json",
+                                                      "currents.csv",
+                                                      "far_field.csv"
+                                                  ],
+                      "expected":  {
+                                       "status":  "pending_validation",
+                                       "metrics":  null,
+                                       "artifacts":  null,
+                                       "repeatability":  null,
+                                       "original_binary_reference_status":  "unavailable"
+                                   },
+                      "original_artifact_names_if_available":  [
+                                                                   "input.maa",
+                                                                   "original_saved.maa",
+                                                                   "effective.Mmana.ini",
+                                                                   "metadata.json",
+                                                                   "result.mab",
+                                                                   "calculation.txt",
+                                                                   "currents.csv",
+                                                                   "far_field.csv"
+                                                               ]
+                  },
+                  {
+                      "case_id":  "M01",
+                      "model":  "../fixtures/antennas/monopole_perfect.maa",
+                      "model_sha256":  "9a6572df88775b0d8790d44ede3576276a056158f2300e24de5c2247c6cfbb47",
+                      "required_for_stage_1":  true,
+                      "coverage":  [
+                                       "monopole",
+                                       "perfect_ground",
+                                       "begin_feed"
+                                   ],
+                      "source_derived_parse_contract":  {
+                                                            "wire_count":  1,
+                                                            "source_count":  1,
+                                                            "load_count":  0
+                                                        },
+                      "overrides":  {
+                                        "environment_type":  1,
+                                        "antenna_height_m":  0,
+                                        "far_field_grid":  "ground"
+                                    },
+                      "capture_directory_pattern":  "captured/{case_id}/{run_id}/",
+                      "required_artifact_names":  [
+                                                      "input.maa",
+                                                      "metadata.json",
+                                                      "calculation.json",
+                                                      "currents.csv",
+                                                      "far_field.csv"
+                                                  ],
+                      "expected":  {
+                                       "status":  "pending_validation",
+                                       "metrics":  null,
+                                       "artifacts":  null,
+                                       "repeatability":  null,
+                                       "original_binary_reference_status":  "unavailable"
+                                   },
+                      "original_artifact_names_if_available":  [
+                                                                   "input.maa",
+                                                                   "original_saved.maa",
+                                                                   "effective.Mmana.ini",
+                                                                   "metadata.json",
+                                                                   "result.mab",
+                                                                   "calculation.txt",
+                                                                   "currents.csv",
+                                                                   "far_field.csv"
+                                                               ]
+                  },
+                  {
+                      "case_id":  "M02",
+                      "model":  "../fixtures/antennas/monopole_real.maa",
+                      "model_sha256":  "4c4e208c4e3211da29c61a5af99c6964f4d6adb0f89c6f6d8b5627f1926a3341",
+                      "required_for_stage_1":  true,
+                      "coverage":  [
+                                       "monopole",
+                                       "real_ground",
+                                       "begin_feed"
+                                   ],
+                      "source_derived_parse_contract":  {
+                                                            "wire_count":  1,
+                                                            "source_count":  1,
+                                                            "load_count":  0
+                                                        },
+                      "overrides":  {
+                                        "environment_type":  2,
+                                        "antenna_height_m":  0,
+                                        "far_field_grid":  "ground",
+                                        "near_field_grid":  "off_wire_points",
+                                        "near_field_power_w":  1
+                                    },
+                      "capture_directory_pattern":  "captured/{case_id}/{run_id}/",
+                      "required_artifact_names":  [
+                                                      "input.maa",
+                                                      "metadata.json",
+                                                      "calculation.json",
+                                                      "currents.csv",
+                                                      "far_field.csv",
+                                                      "near_e.csv",
+                                                      "near_h.csv"
+                                                  ],
+                      "expected":  {
+                                       "status":  "pending_validation",
+                                       "metrics":  null,
+                                       "artifacts":  null,
+                                       "repeatability":  null,
+                                       "original_binary_reference_status":  "unavailable"
+                                   },
+                      "original_artifact_names_if_available":  [
+                                                                   "input.maa",
+                                                                   "original_saved.maa",
+                                                                   "effective.Mmana.ini",
+                                                                   "metadata.json",
+                                                                   "result.mab",
+                                                                   "calculation.txt",
+                                                                   "currents.csv",
+                                                                   "far_field.csv",
+                                                                   "near_e.csv",
+                                                                   "near_h.csv"
+                                                               ]
+                  },
+                  {
+                      "case_id":  "L01",
+                      "model":  "../fixtures/antennas/square_loop.maa",
+                      "model_sha256":  "b47e5067bd20c61ce51016be297cba11926171e0ceaca87dac15ba8b3260f524",
+                      "required_for_stage_1":  true,
+                      "coverage":  [
+                                       "loop",
+                                       "connected_endpoints"
+                                   ],
+                      "source_derived_parse_contract":  {
+                                                            "wire_count":  4,
+                                                            "source_count":  1,
+                                                            "load_count":  0
+                                                        },
+                      "overrides":  {
+                                        "environment_type":  0,
+                                        "antenna_height_m":  0,
+                                        "far_field_grid":  "free_space"
+                                    },
+                      "capture_directory_pattern":  "captured/{case_id}/{run_id}/",
+                      "required_artifact_names":  [
+                                                      "input.maa",
+                                                      "metadata.json",
+                                                      "calculation.json",
+                                                      "currents.csv",
+                                                      "far_field.csv"
+                                                  ],
+                      "expected":  {
+                                       "status":  "pending_validation",
+                                       "metrics":  null,
+                                       "artifacts":  null,
+                                       "repeatability":  null,
+                                       "original_binary_reference_status":  "unavailable"
+                                   },
+                      "original_artifact_names_if_available":  [
+                                                                   "input.maa",
+                                                                   "original_saved.maa",
+                                                                   "effective.Mmana.ini",
+                                                                   "metadata.json",
+                                                                   "result.mab",
+                                                                   "calculation.txt",
+                                                                   "currents.csv",
+                                                                   "far_field.csv"
+                                                               ]
+                  },
+                  {
+                      "case_id":  "Y01",
+                      "model":  "../fixtures/antennas/yagi3.maa",
+                      "model_sha256":  "7a46c8f4b33d0418d73e998384fe9524b24f0f32f6895992a9f1df73cdc6e43c",
+                      "required_for_stage_1":  true,
+                      "coverage":  [
+                                       "yagi",
+                                       "parasitic_elements",
+                                       "fixed_forward_axis"
+                                   ],
+                      "source_derived_parse_contract":  {
+                                                            "wire_count":  3,
+                                                            "source_count":  1,
+                                                            "load_count":  0
+                                                        },
+                      "overrides":  {
+                                        "environment_type":  0,
+                                        "antenna_height_m":  0,
+                                        "far_field_grid":  "free_space"
+                                    },
+                      "capture_directory_pattern":  "captured/{case_id}/{run_id}/",
+                      "required_artifact_names":  [
+                                                      "input.maa",
+                                                      "metadata.json",
+                                                      "calculation.json",
+                                                      "currents.csv",
+                                                      "far_field.csv"
+                                                  ],
+                      "expected":  {
+                                       "status":  "pending_validation",
+                                       "metrics":  null,
+                                       "artifacts":  null,
+                                       "repeatability":  null,
+                                       "original_binary_reference_status":  "unavailable"
+                                   },
+                      "original_artifact_names_if_available":  [
+                                                                   "input.maa",
+                                                                   "original_saved.maa",
+                                                                   "effective.Mmana.ini",
+                                                                   "metadata.json",
+                                                                   "result.mab",
+                                                                   "calculation.txt",
+                                                                   "currents.csv",
+                                                                   "far_field.csv"
+                                                               ]
+                  },
+                  {
+                      "case_id":  "LD01",
+                      "model":  "../fixtures/antennas/loaded_lcq.maa",
+                      "model_sha256":  "6664f6e6b7e76f892272dbcb144ac233c1be52f9b0573ebc7f74df1921970729",
+                      "required_for_stage_1":  true,
+                      "coverage":  [
+                                       "short_dipole",
+                                       "load_lcq"
+                                   ],
+                      "source_derived_parse_contract":  {
+                                                            "wire_count":  1,
+                                                            "source_count":  1,
+                                                            "load_count":  1
+                                                        },
+                      "overrides":  {
+                                        "environment_type":  0,
+                                        "antenna_height_m":  0,
+                                        "far_field_grid":  "free_space"
+                                    },
+                      "capture_directory_pattern":  "captured/{case_id}/{run_id}/",
+                      "required_artifact_names":  [
+                                                      "input.maa",
+                                                      "metadata.json",
+                                                      "calculation.json",
+                                                      "currents.csv",
+                                                      "far_field.csv"
+                                                  ],
+                      "expected":  {
+                                       "status":  "pending_validation",
+                                       "metrics":  null,
+                                       "artifacts":  null,
+                                       "repeatability":  null,
+                                       "original_binary_reference_status":  "unavailable"
+                                   },
+                      "original_artifact_names_if_available":  [
+                                                                   "input.maa",
+                                                                   "original_saved.maa",
+                                                                   "effective.Mmana.ini",
+                                                                   "metadata.json",
+                                                                   "result.mab",
+                                                                   "calculation.txt",
+                                                                   "currents.csv",
+                                                                   "far_field.csv"
+                                                               ]
+                  },
+                  {
+                      "case_id":  "LD02",
+                      "model":  "../fixtures/antennas/loaded_rjx.maa",
+                      "model_sha256":  "8dab974b50ecf4a79b9f8d9abe9c919693c3dc7de9589269da65ed609a2026a6",
+                      "required_for_stage_1":  true,
+                      "coverage":  [
+                                       "short_dipole",
+                                       "load_rjx"
+                                   ],
+                      "source_derived_parse_contract":  {
+                                                            "wire_count":  1,
+                                                            "source_count":  1,
+                                                            "load_count":  1
+                                                        },
+                      "overrides":  {
+                                        "environment_type":  0,
+                                        "antenna_height_m":  0,
+                                        "far_field_grid":  "free_space"
+                                    },
+                      "capture_directory_pattern":  "captured/{case_id}/{run_id}/",
+                      "required_artifact_names":  [
+                                                      "input.maa",
+                                                      "metadata.json",
+                                                      "calculation.json",
+                                                      "currents.csv",
+                                                      "far_field.csv"
+                                                  ],
+                      "expected":  {
+                                       "status":  "pending_validation",
+                                       "metrics":  null,
+                                       "artifacts":  null,
+                                       "repeatability":  null,
+                                       "original_binary_reference_status":  "unavailable"
+                                   },
+                      "original_artifact_names_if_available":  [
+                                                                   "input.maa",
+                                                                   "original_saved.maa",
+                                                                   "effective.Mmana.ini",
+                                                                   "metadata.json",
+                                                                   "result.mab",
+                                                                   "calculation.txt",
+                                                                   "currents.csv",
+                                                                   "far_field.csv"
+                                                               ]
+                  },
+                  {
+                      "case_id":  "G01",
+                      "model":  "../fixtures/antennas/dipole_real.maa",
+                      "model_sha256":  "b3fbd4ee91c9ff9e42b5048ccd343ad5d824dd3f76fd4479ee54f184d1b30631",
+                      "required_for_stage_1":  true,
+                      "coverage":  [
+                                       "horizontal_dipole",
+                                       "real_ground",
+                                       "height_offset"
+                                   ],
+                      "source_derived_parse_contract":  {
+                                                            "wire_count":  1,
+                                                            "source_count":  1,
+                                                            "load_count":  0
+                                                        },
+                      "overrides":  {
+                                        "environment_type":  2,
+                                        "antenna_height_m":  10,
+                                        "far_field_grid":  "ground"
+                                    },
+                      "capture_directory_pattern":  "captured/{case_id}/{run_id}/",
+                      "required_artifact_names":  [
+                                                      "input.maa",
+                                                      "metadata.json",
+                                                      "calculation.json",
+                                                      "currents.csv",
+                                                      "far_field.csv"
+                                                  ],
+                      "expected":  {
+                                       "status":  "pending_validation",
+                                       "metrics":  null,
+                                       "artifacts":  null,
+                                       "repeatability":  null,
+                                       "original_binary_reference_status":  "unavailable"
+                                   },
+                      "original_artifact_names_if_available":  [
+                                                                   "input.maa",
+                                                                   "original_saved.maa",
+                                                                   "effective.Mmana.ini",
+                                                                   "metadata.json",
+                                                                   "result.mab",
+                                                                   "calculation.txt",
+                                                                   "currents.csv",
+                                                                   "far_field.csv"
+                                                               ]
+                  },
+                  {
+                      "case_id":  "P01",
+                      "model":  "../fixtures/antennas/two_feed_phase.maa",
+                      "model_sha256":  "e6f14d5bfd9cf03920d6b13e92e6b6b53588e0c6470580a9f1dd024f0e37fe2b",
+                      "required_for_stage_1":  true,
+                      "coverage":  [
+                                       "multiple_sources",
+                                       "phase_90_degrees"
+                                   ],
+                      "source_derived_parse_contract":  {
+                                                            "wire_count":  2,
+                                                            "source_count":  2,
+                                                            "load_count":  0
+                                                        },
+                      "overrides":  {
+                                        "environment_type":  0,
+                                        "antenna_height_m":  0,
+                                        "far_field_grid":  "free_space"
+                                    },
+                      "capture_directory_pattern":  "captured/{case_id}/{run_id}/",
+                      "required_artifact_names":  [
+                                                      "input.maa",
+                                                      "metadata.json",
+                                                      "calculation.json",
+                                                      "currents.csv",
+                                                      "far_field.csv"
+                                                  ],
+                      "expected":  {
+                                       "status":  "pending_validation",
+                                       "metrics":  null,
+                                       "artifacts":  null,
+                                       "repeatability":  null,
+                                       "original_binary_reference_status":  "unavailable"
+                                   },
+                      "original_artifact_names_if_available":  [
+                                                                   "input.maa",
+                                                                   "original_saved.maa",
+                                                                   "effective.Mmana.ini",
+                                                                   "metadata.json",
+                                                                   "result.mab",
+                                                                   "calculation.txt",
+                                                                   "currents.csv",
+                                                                   "far_field.csv"
+                                                               ]
+                  },
+                  {
+                      "case_id":  "S01",
+                      "model":  "../fixtures/antennas/dipole_stack.maa",
+                      "model_sha256":  "56a59d7ad557e197803e93dad21816019c65c368fe6a44a07b4aa1f9a8bdab27",
+                      "required_for_stage_1":  true,
+                      "coverage":  [
+                                       "stack",
+                                       "expanded_feeds",
+                                       "voltage_division"
+                                   ],
+                      "source_derived_parse_contract":  {
+                                                            "wire_count":  1,
+                                                            "source_count":  1,
+                                                            "load_count":  0,
+                                                            "stack":  {
+                                                                          "horizontal_count":  2,
+                                                                          "vertical_count":  1,
+                                                                          "horizontal_spacing_m":  5,
+                                                                          "vertical_spacing_m":  0,
+                                                                          "vertical_mode":  0
+                                                                      },
+                                                            "expanded_wire_count":  2,
+                                                            "expanded_source_count":  2,
+                                                            "expanded_source_voltage_v":  [
+                                                                                              5,
+                                                                                              5
+                                                                                          ]
+                                                        },
+                      "overrides":  {
+                                        "environment_type":  0,
+                                        "antenna_height_m":  0,
+                                        "far_field_grid":  "free_space"
+                                    },
+                      "capture_directory_pattern":  "captured/{case_id}/{run_id}/",
+                      "required_artifact_names":  [
+                                                      "input.maa",
+                                                      "metadata.json",
+                                                      "calculation.json",
+                                                      "currents.csv",
+                                                      "far_field.csv"
+                                                  ],
+                      "expected":  {
+                                       "status":  "pending_validation",
+                                       "metrics":  null,
+                                       "artifacts":  null,
+                                       "repeatability":  null,
+                                       "original_binary_reference_status":  "unavailable"
+                                   },
+                      "original_artifact_names_if_available":  [
+                                                                   "input.maa",
+                                                                   "original_saved.maa",
+                                                                   "effective.Mmana.ini",
+                                                                   "metadata.json",
+                                                                   "result.mab",
+                                                                   "calculation.txt",
+                                                                   "currents.csv",
+                                                                   "far_field.csv"
+                                                               ]
+                  },
+                  {
+                      "case_id":  "E01",
+                      "model":  "../fixtures/antennas/dipole_expressions.maa",
+                      "model_sha256":  "164eda83af99320e99e32655724d7883ae83bef73c28a27d60734a6c8dd7408e",
+                      "required_for_stage_1":  true,
+                      "coverage":  [
+                                       "expressions",
+                                       "semantic_equivalence_D01"
+                                   ],
+                      "source_derived_parse_contract":  {
+                                                            "wire_count":  1,
+                                                            "source_count":  1,
+                                                            "load_count":  0
+                                                        },
+                      "overrides":  {
+                                        "environment_type":  0,
+                                        "antenna_height_m":  0,
+                                        "far_field_grid":  "free_space"
+                                    },
+                      "capture_directory_pattern":  "captured/{case_id}/{run_id}/",
+                      "required_artifact_names":  [
+                                                      "input.maa",
+                                                      "metadata.json",
+                                                      "calculation.json",
+                                                      "currents.csv",
+                                                      "far_field.csv"
+                                                  ],
+                      "expected":  {
+                                       "status":  "pending_validation",
+                                       "metrics":  null,
+                                       "artifacts":  null,
+                                       "repeatability":  null,
+                                       "original_binary_reference_status":  "unavailable"
+                                   },
+                      "original_artifact_names_if_available":  [
+                                                                   "input.maa",
+                                                                   "original_saved.maa",
+                                                                   "effective.Mmana.ini",
+                                                                   "metadata.json",
+                                                                   "result.mab",
+                                                                   "calculation.txt",
+                                                                   "currents.csv",
+                                                                   "far_field.csv"
+                                                               ]
+                  },
+                  {
+                      "case_id":  "E02",
+                      "model":  "../fixtures/antennas/dipole_disabled_wire.maa",
+                      "model_sha256":  "c804552721f198cfd0d30329ccede3095ec8c6a56b6a5b1540f9e032bfe4cf98",
+                      "required_for_stage_1":  true,
+                      "coverage":  [
+                                       "disabled_wire",
+                                       "semantic_equivalence_D01"
+                                   ],
+                      "source_derived_parse_contract":  {
+                                                            "wire_count":  2,
+                                                            "source_count":  1,
+                                                            "load_count":  0
+                                                        },
+                      "overrides":  {
+                                        "environment_type":  0,
+                                        "antenna_height_m":  0,
+                                        "far_field_grid":  "free_space"
+                                    },
+                      "capture_directory_pattern":  "captured/{case_id}/{run_id}/",
+                      "required_artifact_names":  [
+                                                      "input.maa",
+                                                      "metadata.json",
+                                                      "calculation.json",
+                                                      "currents.csv",
+                                                      "far_field.csv"
+                                                  ],
+                      "expected":  {
+                                       "status":  "pending_validation",
+                                       "metrics":  null,
+                                       "artifacts":  null,
+                                       "repeatability":  null,
+                                       "original_binary_reference_status":  "unavailable"
+                                   },
+                      "original_artifact_names_if_available":  [
+                                                                   "input.maa",
+                                                                   "original_saved.maa",
+                                                                   "effective.Mmana.ini",
+                                                                   "metadata.json",
+                                                                   "result.mab",
+                                                                   "calculation.txt",
+                                                                   "currents.csv",
+                                                                   "far_field.csv"
+                                                               ]
+                  },
+                  {
+                      "case_id":  "E03",
+                      "model":  "../fixtures/antennas/dipole_composite.maa",
+                      "model_sha256":  "03f75068f9a61b9edbf9e8733863517608057fd3166c32346400fd4a5c4d690b",
+                      "required_for_stage_1":  true,
+                      "coverage":  [
+                                       "composite_wire",
+                                       "negative_radius_reference"
+                                   ],
+                      "source_derived_parse_contract":  {
+                                                            "wire_count":  1,
+                                                            "source_count":  1,
+                                                            "load_count":  0
+                                                        },
+                      "overrides":  {
+                                        "environment_type":  0,
+                                        "antenna_height_m":  0,
+                                        "far_field_grid":  "free_space"
+                                    },
+                      "capture_directory_pattern":  "captured/{case_id}/{run_id}/",
+                      "required_artifact_names":  [
+                                                      "input.maa",
+                                                      "metadata.json",
+                                                      "calculation.json",
+                                                      "currents.csv",
+                                                      "far_field.csv"
+                                                  ],
+                      "expected":  {
+                                       "status":  "pending_validation",
+                                       "metrics":  null,
+                                       "artifacts":  null,
+                                       "repeatability":  null,
+                                       "original_binary_reference_status":  "unavailable"
+                                   },
+                      "original_artifact_names_if_available":  [
+                                                                   "input.maa",
+                                                                   "original_saved.maa",
+                                                                   "effective.Mmana.ini",
+                                                                   "metadata.json",
+                                                                   "result.mab",
+                                                                   "calculation.txt",
+                                                                   "currents.csv",
+                                                                   "far_field.csv"
+                                                               ]
+                  }
+              ],
+    "diagnostic_cases":  [
+                             {
+                                 "case_id":  "V01",
+                                 "model":  "../fixtures/invalid/zero_length_wire.maa",
+                                 "model_sha256":  "deb8c46a6606ea8482d470f9aef5b908c80cc1a5b84e9ed971f4097d38d8c5bf",
+                                 "purpose":  "Zero-length geometry followed by a valid model",
+                                 "source_derived_expectation":  "InitAntData rejects zero length before matrix calculation; a successful numerical result must not be published.",
+                                 "status":  "pending_observation",
+                                 "observations":  null
+                             }
+                         ],
+    "repeatability_scenarios":  [
+                                    {
+                                        "scenario_id":  "R01",
+                                        "sequence":  [
+                                                         "D01",
+                                                         "D01"
+                                                     ],
+                                        "process_policy":  "fresh process for each run",
+                                        "compare":  "independent repeatability",
+                                        "status":  "pending_observation"
+                                    },
+                                    {
+                                        "scenario_id":  "R02",
+                                        "sequence":  [
+                                                         "D01",
+                                                         "M02",
+                                                         "D01"
+                                                     ],
+                                        "process_policy":  "one process, restore complete effective inputs for every case",
+                                        "compare":  "first and final D01",
+                                        "status":  "pending_observation"
+                                    },
+                                    {
+                                        "scenario_id":  "R03",
+                                        "sequence":  [
+                                                         "V01",
+                                                         "D01"
+                                                     ],
+                                        "process_policy":  "one process, restore complete inputs after controlled geometry error",
+                                        "compare":  "D01 against independently captured D01",
+                                        "status":  "pending_observation"
+                                    },
+                                    {
+                                        "scenario_id":  "R04",
+                                        "sequence":  [
+                                                         "D01",
+                                                         "E01",
+                                                         "E02"
+                                                     ],
+                                        "process_policy":  "identical full environment",
+                                        "compare":  "intended equivalent active physical inputs",
+                                        "status":  "pending_observation"
+                                    },
+                                    {
+                                        "scenario_id":  "R05",
+                                        "sequence":  [
+                                                         "D03",
+                                                         "D04"
+                                                     ],
+                                        "process_policy":  "identical full environment",
+                                        "compare":  "symmetric taper represented two ways",
+                                        "status":  "pending_observation"
+                                    },
+                                    {
+                                        "scenario_id":  "R06",
+                                        "sequence":  [
+                                                         "D01",
+                                                         "D01"
+                                                     ],
+                                        "process_policy":  "one process; export currents, far field and near E/H after first calculation, then recalculate",
+                                        "compare":  "result before and after exports",
+                                        "status":  "pending_observation"
+                                    },
+                                    {
+                                        "scenario_id":  "R07",
+                                        "sequence":  [
+                                                         "D01",
+                                                         "D01",
+                                                         "D01"
+                                                     ],
+                                        "calculation_frequency_mhz":  [
+                                                                          14.15,
+                                                                          14,
+                                                                          14.15
+                                                                      ],
+                                        "process_policy":  "one process, only working frequency changes",
+                                        "compare":  "first and final D01",
+                                        "status":  "pending_observation"
+                                    }
+                                ],
+    "completion_policy":  "Step 1 preparation specifies source contracts, fixtures and validation without the original executable. Numeric validation follows the portable core implementation in steps 2-4. Preserve evidence_kind, implementation version and matched inputs for every result. Archived MMANA 1.77 is out of scope for executable capture, numeric comparison and file exchange validation.",
+    "original_executable_status":  "unavailable_by_user_constraint",
+    "validation_strategy":  "source_port_plus_analytical_metamorphic_and_external_checks",
+    "validation_protocol":  "validation_without_original.txt",
+    "evidence_kinds":  [
+                           "source_derived",
+                           "analytical",
+                           "metamorphic",
+                           "external_solver",
+                           "original_binary"
+                       ]
+}

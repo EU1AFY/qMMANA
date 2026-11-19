@@ -1,0 +1,17 @@
+D03 dipole symmetric taper
+*
+14.15
+*** Wires ***
+1
+0,-5.1,0,0,5.1,0,0.001,-1
+*** Sources ***
+1,0
+w1c,0,10
+*** Loads ***
+0,1
+*** Segmentation ***
+400,40,2,1
+*** Environment ***
+0,0,0,50,120,60,0
+### Comments ###
+SEG=-1 selects symmetric taper using model DM1 and DM2.

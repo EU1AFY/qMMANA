@@ -1,0 +1,18 @@
+M01 monopole perfect ground
+*
+14.15
+*** Wires ***
+1
+0,0,0,0,0,5.1,0.001,20
+*** Sources ***
+1,0
+w1b,0,1
+*** Loads ***
+0,1
+*** Segmentation ***
+400,40,2,1
+*** Environment ***
+1,0,0,50,120,60,0
+### Comments ###
+The first endpoint is exactly on ground; W1B feeds the first pulse.
+Environment type 1 selects perfect ground, with zero height offset.

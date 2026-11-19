@@ -1,0 +1,19 @@
+M02 monopole real ground
+*
+14.15
+*** Wires ***
+1
+0,0,0,0,0,5.1,0.001,20
+*** Sources ***
+1,0
+w1b,0,1
+*** Loads ***
+0,1
+*** Segmentation ***
+400,40,2,1
+*** Environment ***
+2,0,0,50,120,60,0
+### Comments ###
+Real-ground media are external to MAA. Apply baseline_profile.ini.
+One medium: relative permittivity 13; conductivity 0.005 S/m (5 mS/m in UI).
+No ground screen; ground offset is zero.
