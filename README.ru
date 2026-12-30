@@ -36,3 +36,9 @@ cmake --build --preset gui-release --target qmmana_gui
 ```
 
 Подробности и другие варианты сборки — в [BUILDING.txt](src/BUILDING.txt).
+
+## Обратная связь
+
+По вопросам и предложениям о qMMANA пишите на [eu1afy.mail@gmail.com](mailto:eu1afy.mail@gmail.com).
+
+73! EU1AFY

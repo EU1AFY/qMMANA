@@ -345,6 +345,10 @@ bool select_file(QAction& action, const QString& path)
 
         if (dialog)
         {
+            // A visible Qt file dialog may keep the prefilled name while its
+            // editor has focus. Save As must replace that name before accepting.
+            if (auto* const focus = dialog->focusWidget())
+                focus->clearFocus();
             dialog->selectFile(path);
             static_cast<QDialog*>(dialog)->accept();
             selected = true;
@@ -522,9 +526,20 @@ TEST(MainWindow, BuildsAndRotatesThe3dRadiationPattern)
     auto* const summary = window.findChild<QLabel*>(QStringLiteral("calculationSummary"));
     ASSERT_TRUE(tabs && view && mode && component && calculate && summary);
     tabs->setCurrentWidget(view->parentWidget());
+    // Keep the plot geometry identical when Qt lays out the 2D and 3D pages.
+    view->setFixedSize(640, 480);
     window.show();
     ASSERT_EQ(mode->currentText(), QStringLiteral("2D"));
     EXPECT_FALSE(view->isVisible());
+
+    const auto render = [view]
+    {
+        QImage image(view->size(), QImage::Format_RGB32);
+        view->render(&image);
+        return image.copy(view->rect().adjusted(100, 100, -100, -100));
+    };
+    // Platform text rendering can produce saturated pixels in the empty-state label.
+    const auto empty_plot = render();
 
     QTimer warning;
     dismiss_unexpected_warning(warning);
@@ -544,17 +559,13 @@ TEST(MainWindow, BuildsAndRotatesThe3dRadiationPattern)
     EXPECT_EQ(grids[1].back(), (qmmana::FarFieldDirection{180, 355}));
     EXPECT_EQ(summary->text(), summary_2d);
 
-    const auto render = [view]
+    const auto has_surface = [&empty_plot](const QImage& image)
     {
-        QImage image(view->size(), QImage::Format_RGB32);
-        view->render(&image);
-        return image.copy(view->rect().adjusted(100, 100, -100, -100));
-    };
-    const auto has_surface = [](const QImage& image)
-    {
+        if (image.size() != empty_plot.size())
+            return false;
         for (int y = 0; y < image.height(); ++y)
             for (int x = 0; x < image.width(); ++x)
-                if (image.pixelColor(x, y).saturation() > 120)
+                if (image.pixel(x, y) != empty_plot.pixel(x, y) && image.pixelColor(x, y).saturation() > 120)
                     return true;
         return false;
     };
@@ -594,7 +605,7 @@ TEST(MainWindow, BuildsAndRotatesThe3dRadiationPattern)
     ASSERT_NE(height, nullptr);
     height->setValue(5);
     ground->setCurrentText(QStringLiteral("Perfect ground"));
-    EXPECT_FALSE(has_surface(render()));
+    EXPECT_EQ(render(), empty_plot);
     calculate->trigger();
     ASSERT_TRUE(wait_until_enabled(*calculate));
     ASSERT_EQ(grids.size(), 3U);
@@ -1327,12 +1338,14 @@ TEST(MainWindow, ReopensRecentFilesAndPersistsTheirOrder)
         qmmana::ui::MainWindow window;
         auto* const open = file_action(window, QKeySequence::Open);
         auto* const save = file_action(window, QKeySequence::Save);
-        auto* const save_as = file_action(window, QKeySequence::SaveAs);
+        auto* const save_as = window.findChild<QAction*>(QStringLiteral("saveAsAction"));
         auto* const menu = window.findChild<QMenu*>(QStringLiteral("recentFilesMenu"));
         auto* const name = window.findChild<QLineEdit*>(QStringLiteral("antennaName"));
         ASSERT_TRUE(open && save && save_as && menu && name);
         ASSERT_TRUE(select_file(*save, first));
+        ASSERT_TRUE(QFile::exists(first)) << first.toStdString();
         ASSERT_TRUE(select_file(*save_as, second));
+        ASSERT_TRUE(QFile::exists(second)) << second.toStdString();
         ASSERT_TRUE(select_file(*open, first));
 
         auto entries = refresh_menu(*menu);

@@ -7,7 +7,7 @@
   "case_count": 721,
   "basic_archive": "basic-results.zip",
   "basic_archive_sha256": "fa81a062de3a771b5475265f6bc6d46de1cd25de75c1b49579e5c5e16ec4352e",
-  "manifest_sha256": "9676f7859a025cc595ad59cff7e02c77fa899372e1ccdcf67518b79911cf2e15",
+  "manifest_sha256": "9fb5d8674cefe7a2af23f67b893f401b839b503554b9e82bd292f6b351de13eb",
   "reference_implementation": {
     "name": "MMANA-GAL Basic",
     "version": "3.5.3.82",

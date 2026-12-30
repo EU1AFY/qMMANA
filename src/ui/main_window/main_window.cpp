@@ -296,6 +296,7 @@ MainWindow::MainWindow(CalculationRunner::Executor executor, CalculationRunner::
     });
 
     auto* const save_as = file_menu->addAction(localized("Save as…"));
+    save_as->setObjectName(QStringLiteral("saveAsAction"));
     save_as->setShortcut(QKeySequence::SaveAs);
 
     connect(save_as, &QAction::triggered, this, [this]
