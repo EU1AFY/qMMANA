@@ -156,6 +156,8 @@ private:
     std::optional<std::uint64_t> active_job_;
     std::optional<CalculationResult> result_;
     std::optional<MabResult> imported_result_;
+    // Editing an export grid clears its samples but keeps the solved antenna.
+    std::shared_ptr<const FarFieldSolution> far_field_solution_;
     std::optional<CalculationParameters> pending_field_sampling_;
     std::optional<FieldExportResult> field_result_;
     std::optional<MaoDocument> optimization_sheet_;

@@ -443,8 +443,8 @@ QWidget* MainWindow::make_calculation_tab()
     layout->addWidget(log_, 1);
 
     auto* const cancellation = new QLabel(localized(
-        "Cancellation takes effect between calculation stages. A single matrix solve can take time. "
-        "The application waits for a safe stopping point before closing."), page);
+        "You can cancel while the solver builds and factors the matrix. "
+        "The application waits for the calculation to stop before closing."), page);
     cancellation->setWordWrap(true);
 
     layout->addWidget(cancellation);

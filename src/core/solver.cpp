@@ -24,6 +24,16 @@
 
 namespace qmmana
 {
+
+struct FarFieldSolution
+{
+    AntennaModel model;
+    bool fix_free_space_elevation;
+    std::optional<double> horizontal_elevation_deg;
+    CalculationResult result;
+    std::shared_ptr<const legacy::FarField> field;
+};
+
 namespace
 {
 
@@ -335,20 +345,23 @@ std::vector<Wire> preview_composite_wire(const Wire& wire, const CompositeWire& 
     return result;
 }
 
-CalculationResult solver_detail::calculate_antenna(const AntennaModel& model,
-    const CalculationParameters& parameters, const CalculationCallbacks& callbacks,
+CalculationResult solver_detail::calculate_antenna(const AntennaModel& input_model,
+    const CalculationParameters& input_parameters, const CalculationCallbacks& callbacks,
     std::string_view current_position, double& current_amperes)
 {
     if (calculating)
         fail(SolverErrorCode::reentrant_call, "MININEC cannot be called from its own callback");
     CalculationGuard guard;
     check_cancelled(callbacks);
-    validate_parameters(model, parameters);
+    validate_parameters(input_model, input_parameters);
 
-    if (!current_position.empty() && !is_valid_position(current_position, model.wires.size()))
+    if (!current_position.empty() && !is_valid_position(current_position, input_model.wires.size()))
         fail(SolverErrorCode::invalid_parameters, "Current position must identify a pulse");
 
-    // Keep an owned address across calculation callbacks.
+    // Observers may edit the caller's inputs. The solve and its cache key must
+    // use the same validated values, including the grid and saved solution.
+    auto model = input_model;
+    const auto parameters = input_parameters;
     const std::string current_text{current_position};
 
     double frequency = parameters.frequency_mhz == 0 ? model.frequency_mhz : parameters.frequency_mhz;
@@ -367,6 +380,24 @@ CalculationResult solver_detail::calculate_antenna(const AntennaModel& model,
 
     CalculationResult output;
     double measured_current = 0.0;
+    const auto& saved = parameters.far_field_solution;
+    const bool reuse = saved && !parameters.far_field.empty() && parameters.near_field.empty() &&
+        current_text.empty() && saved->result.frequency_mhz == frequency &&
+        saved->result.pattern_step_deg == parameters.pattern_step_deg &&
+        saved->fix_free_space_elevation == parameters.fix_free_space_elevation &&
+        saved->horizontal_elevation_deg == parameters.horizontal_elevation_deg && saved->model == model;
+
+    std::shared_ptr<const legacy::FarField> field;
+    if (reuse)
+    {
+        if (callbacks.progress)
+            callbacks.progress(CalculationStage::solving);
+        check_cancelled(callbacks);
+        output = saved->result;
+        output.far_field_solution = saved;
+        field = saved->field;
+    }
+    else
     {
         std::lock_guard lock(solver_mutex);
         check_cancelled(callbacks);
@@ -426,10 +457,7 @@ CalculationResult solver_detail::calculate_antenna(const AntennaModel& model,
                 callbacks.progress(CalculationStage::solving);
             check_cancelled(callbacks);
 
-            if (parameters.pattern_step_deg == 1)
-                calculation.CalCurrent();
-            else
-                calculation.CalCurrentDR();
+            calculation.CalCurrent(parameters.pattern_step_deg, callbacks.stop_token);
             check_cancelled(callbacks);
 
             if (parameters.horizontal_elevation_deg)
@@ -447,13 +475,13 @@ CalculationResult solver_detail::calculate_antenna(const AntennaModel& model,
                 measured_current = std::abs(usable_scalar(current));
             }
 
-            output.far_field_dbi.reserve(parameters.far_field.size());
+            field = calculation.far_field();
 
-            for (const auto& direction : parameters.far_field)
+            // Snapshot the solved antenna before adding samples from this request.
+            if (parameters.retain_far_field_solution)
             {
-                check_cancelled(callbacks);
-                const auto field = calculation.GetFarField(direction.zenith_deg, direction.azimuth_deg);
-                output.far_field_dbi.push_back({field.vertical_dbi, field.horizontal_dbi, field.total_dbi});
+                output.far_field_solution = std::make_shared<FarFieldSolution>(FarFieldSolution{
+                    std::move(model), parameters.fix_free_space_elevation, parameters.horizontal_elevation_deg, output, field});
             }
 
             output.near_field.reserve(parameters.near_field.size());
@@ -475,8 +503,22 @@ CalculationResult solver_detail::calculate_antenna(const AntennaModel& model,
         }
     }
 
+    // Only the immutable field solution survives the solver lock.
     check_cancelled(callbacks);
+    if (!parameters.far_field.empty())
+    {
+        output.far_field_dbi.resize(parameters.far_field.size());
+        try
+        {
+            field->sample(parameters.far_field, output.far_field_dbi, callbacks.stop_token);
+        }
+        catch (const legacy::NumericalError& error)
+        {
+            fail(SolverErrorCode::numerical_failure, error.what());
+        }
+    }
 
+    check_cancelled(callbacks);
     if (callbacks.progress)
         callbacks.progress(CalculationStage::complete);
     check_cancelled(callbacks);

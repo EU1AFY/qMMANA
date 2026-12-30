@@ -511,12 +511,16 @@ TEST(MainWindow, AntennaViewStartsRotationFromAnyFixedProjection)
 TEST(MainWindow, BuildsAndRotatesThe3dRadiationPattern)
 {
     std::vector<std::vector<qmmana::FarFieldDirection>> grids;
+    std::vector<bool> reused_solution;
     qmmana::ui::MainWindow window([&](const qmmana::AntennaModel& model,
                                       const qmmana::CalculationParameters& parameters,
                                       const qmmana::CalculationCallbacks& callbacks)
     {
         grids.push_back(parameters.far_field);
-        return qmmana::calculate_antenna(model, parameters, callbacks);
+        auto result = qmmana::calculate_antenna(model, parameters, callbacks);
+        reused_solution.push_back(parameters.far_field_solution &&
+                                  parameters.far_field_solution == result.far_field_solution);
+        return result;
     });
     auto* const tabs = qobject_cast<QTabWidget*>(window.centralWidget());
     auto* const view = window.findChild<QWidget*>(QStringLiteral("radiationPattern3d"));
@@ -555,6 +559,7 @@ TEST(MainWindow, BuildsAndRotatesThe3dRadiationPattern)
         EXPECT_NE(button->defaultAction(), calculate);
     ASSERT_TRUE(wait_until_enabled(*calculate));
     ASSERT_EQ(grids.size(), 2U);
+    EXPECT_EQ(reused_solution, (std::vector<bool>{false, true}));
     ASSERT_EQ(grids[1].size(), 2664U);
     EXPECT_EQ(grids[1].back(), (qmmana::FarFieldDirection{180, 355}));
     EXPECT_EQ(summary->text(), summary_2d);
@@ -609,6 +614,7 @@ TEST(MainWindow, BuildsAndRotatesThe3dRadiationPattern)
     calculate->trigger();
     ASSERT_TRUE(wait_until_enabled(*calculate));
     ASSERT_EQ(grids.size(), 3U);
+    EXPECT_EQ(reused_solution, (std::vector<bool>{false, true, false}));
     ASSERT_EQ(grids.back().size(), 1368U);
     EXPECT_EQ(grids.back().back(), (qmmana::FarFieldDirection{90, 355}));
     EXPECT_TRUE(has_surface(render()));
@@ -2303,6 +2309,103 @@ TEST(MainWindow, PreviewsAndSavesAPaginatedSweepAndInvalidatesPrintingAfterAnEdi
     start_frequency->setValue(start_frequency->value() + 0.001);
     EXPECT_FALSE(print->isEnabled());
     EXPECT_FALSE(save_pdf->isEnabled());
+}
+
+TEST(MainWindow, ReusesCurrentsForFarFieldExportBeforeAndAfterBuildingThe3dPattern)
+{
+    std::vector<bool> reused;
+    qmmana::ui::MainWindow window([&](const qmmana::AntennaModel& model,
+                                      const qmmana::CalculationParameters& parameters,
+                                      const qmmana::CalculationCallbacks& callbacks)
+    {
+        auto result = qmmana::calculate_antenna(model, parameters, callbacks);
+        reused.push_back(parameters.far_field_solution && parameters.far_field_solution == result.far_field_solution);
+        return result;
+    });
+    auto* const calculate = window.findChild<QAction*>(QStringLiteral("calculateAction"));
+    auto* const mode = window.findChild<QComboBox*>(QStringLiteral("patternMode"));
+    auto* const kind = window.findChild<QComboBox*>(QStringLiteral("fieldExportKind"));
+    auto* const run = window.findChild<QAction*>(QStringLiteral("fieldExportRunAction"));
+    auto* const save = window.findChild<QAction*>(QStringLiteral("fieldExportSaveAction"));
+    auto* const summary = window.findChild<QLabel*>(QStringLiteral("calculationSummary"));
+    ASSERT_TRUE(calculate && mode && kind && run && save && summary);
+
+    QTimer warning;
+    dismiss_unexpected_warning(warning);
+    calculate->trigger();
+    ASSERT_TRUE(wait_until_enabled(*calculate));
+    const auto original = summary->text();
+    kind->setCurrentIndex(2);
+    run->trigger();
+    ASSERT_TRUE(wait_until_enabled(*run));
+    ASSERT_TRUE(save->isEnabled());
+    EXPECT_EQ(summary->text(), original);
+
+    mode->setCurrentText(QStringLiteral("3D"));
+    ASSERT_TRUE(wait_until_enabled(*calculate));
+    run->trigger();
+    ASSERT_TRUE(wait_until_enabled(*run));
+    EXPECT_TRUE(save->isEnabled());
+    EXPECT_EQ(summary->text(), original);
+    EXPECT_EQ(reused, (std::vector<bool>{false, true, true, true}));
+}
+
+TEST(MainWindow, KeepsFarFieldCurrentsAcrossGridEditsAndDropsThemOnGeometryChanges)
+{
+    std::vector<bool> supplied;
+    std::vector<std::size_t> points;
+    qmmana::ui::MainWindow window([&](const qmmana::AntennaModel& model,
+                                      const qmmana::CalculationParameters& parameters,
+                                      const qmmana::CalculationCallbacks& callbacks)
+    {
+        supplied.push_back(static_cast<bool>(parameters.far_field_solution));
+        auto result = qmmana::calculate_antenna(model, parameters, callbacks);
+        points.push_back(result.far_field_dbi.size());
+        return result;
+    });
+    auto* const kind = window.findChild<QComboBox*>(QStringLiteral("fieldExportKind"));
+    auto* const count = window.findChild<QSpinBox*>(QStringLiteral("fieldFarAzimuthCount"));
+    auto* const calculate = window.findChild<QAction*>(QStringLiteral("calculateAction"));
+    auto* const mode = window.findChild<QComboBox*>(QStringLiteral("patternMode"));
+    auto* const run = window.findChild<QAction*>(QStringLiteral("fieldExportRunAction"));
+    auto* const save = window.findChild<QAction*>(QStringLiteral("fieldExportSaveAction"));
+    auto* const currents = window.findChild<QAction*>(QStringLiteral("currentExportAction"));
+    auto* const wires = window.findChild<QTableView*>(QStringLiteral("antennaTable0"));
+    ASSERT_TRUE(kind && count && calculate && mode && run && save && currents && wires && wires->model());
+
+    QTimer warning;
+    dismiss_unexpected_warning(warning);
+    kind->setCurrentIndex(2);
+    run->trigger();
+    ASSERT_TRUE(wait_until_enabled(*run));
+    ASSERT_TRUE(save->isEnabled());
+
+    count->setValue(2);
+    EXPECT_FALSE(save->isEnabled());
+    run->trigger();
+    ASSERT_TRUE(wait_until_enabled(*run));
+    ASSERT_TRUE(save->isEnabled());
+    EXPECT_FALSE(currents->isEnabled());
+
+    QTemporaryDir directory;
+    ASSERT_TRUE(directory.isValid());
+    const auto path = directory.filePath(QStringLiteral("far.csv"));
+    ASSERT_TRUE(select_file(*save, path));
+    QFile exported(path);
+    ASSERT_TRUE(exported.open(QIODevice::ReadOnly));
+    const auto lines = exported.readAll().trimmed().split('\n');
+    ASSERT_EQ(lines.size(), 15);
+    EXPECT_TRUE(lines.back().startsWith("180,30,"));
+
+    ASSERT_TRUE(wires->model()->setData(wires->model()->index(0, 6), QStringLiteral("0.002")));
+    EXPECT_FALSE(save->isEnabled());
+    mode->setCurrentText(QStringLiteral("3D"));
+    calculate->trigger();
+    ASSERT_TRUE(wait_until_enabled(*calculate));
+    run->trigger();
+    ASSERT_TRUE(wait_until_enabled(*run));
+    EXPECT_EQ(supplied, (std::vector<bool>{false, true, false, true}));
+    EXPECT_EQ(points, (std::vector<std::size_t>{91, 14, 2664, 14}));
 }
 
 TEST(MainWindow, ExportsSampledNearFieldWithoutReplacingTheCurrentResult)

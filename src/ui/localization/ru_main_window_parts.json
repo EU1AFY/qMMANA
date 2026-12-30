@@ -13,7 +13,6 @@
     "Calculate field samples": "Рассчитать поле в заданных точках",
     "Calculating field samples…": "Расчёт поля в заданных точках…",
     "Calculation settings": "Параметры расчёта",
-    "Cancellation takes effect between calculation stages. A single matrix solve can take time. The application waits for a safe stopping point before closing.": "Отмена выполняется между этапами расчёта. Решение матричной системы может занять время. Перед закрытием программа ждёт, пока расчёт можно будет безопасно остановить.",
     "Choose a separate .pdf destination.": "Выберите отдельный файл .pdf.",
     "Conductor": "Материал проводника",
     "Coordinate sweep completed.": "Перебор значений переменных завершён.",
@@ -92,5 +91,6 @@
     "Up": "Вверх",
     "Use a 0° horizontal cut in free space": "В свободном пространстве использовать горизонтальный срез под углом 0°",
     "Vertical stack count": "Число антенн по вертикали",
+    "You can cancel while the solver builds and factors the matrix. The application waits for the calculation to stop before closing.": "Расчёт можно отменить во время заполнения или факторизации матрицы. Перед закрытием программа ждёт остановки расчёта.",
     "σ, S/m": "σ, См/м"
 }

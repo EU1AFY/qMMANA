@@ -8,6 +8,7 @@
 #include <array>
 #include <complex>
 #include <cstddef>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -190,9 +191,12 @@ struct NearFieldPoint
     bool operator==(const NearFieldPoint&) const = default;
 };
 
+struct FarFieldSolution;
+
 // Calculation settings/results are intentionally independent of file input and
 // UI state. A zero calculation frequency selects the model design frequency;
 // when both are zero, the solver retains the legacy fallback of 299.8 MHz.
+
 struct CalculationParameters
 {
     double frequency_mhz = 0.0;
@@ -201,6 +205,10 @@ struct CalculationParameters
     std::optional<double> horizontal_elevation_deg;
     std::vector<FarFieldDirection> far_field;
     std::vector<NearFieldPoint> near_field;
+    // Keep the solution independently of the requested samples. A later
+    // far-field grid can reuse it if the model and calculation settings match.
+    bool retain_far_field_solution = false;
+    std::shared_ptr<const FarFieldSolution> far_field_solution;
 
     bool operator==(const CalculationParameters&) const = default;
 };
@@ -236,6 +244,7 @@ struct CalculationResult
     // Signed display magnitudes in the original result's pulse slots. Missing
     // slots use missing_float. Complex currents above are the solver values.
     std::vector<float> signed_current_magnitudes;
+    std::shared_ptr<const FarFieldSolution> far_field_solution;
 
     bool operator==(const CalculationResult&) const = default;
 };

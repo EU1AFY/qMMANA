@@ -33,6 +33,7 @@ inline constexpr double light_speed_m_mhz = 299.792458;
 inline constexpr double NULLV = 1.0e-99;
 inline constexpr float NULLF = static_cast<float>(1.2345e-37);
 inline constexpr double MAXDOUBLE = std::numeric_limits<double>::max();
+
 template<class T> constexpr T ABS(T value)
 {
     return value < 0 ? -value : value;
@@ -40,8 +41,7 @@ template<class T> constexpr T ABS(T value)
 
 template<class T> constexpr int SGN(T value)
 {
-    return value < 0 ? -1 : value > 0 ? 1
-                                      : 0;
+    return value < 0 ? -1 : value > 0 ? 1 : 0;
 }
 
 template<class T> constexpr T SQR(T value)

@@ -3,20 +3,28 @@
 #include "observer_failure.h"
 #include "published_mininec_dipole.h"
 
+#include "legacy/calculation_tasks.h"
+#include "legacy/far_field_tasks.h"
+
+#include <qmmana/core/field_grid.h>
 #include <qmmana/core/solver.h>
 
 #include <gtest/gtest.h>
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <complex>
 #include <cstddef>
+#include <memory>
 #include <numbers>
 #include <optional>
 #include <span>
 #include <stdexcept>
+#include <stop_token>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -444,6 +452,29 @@ TEST(Solver, PreparationFailureDoesNotChangeTheNextValidResult)
     EXPECT_EQ(qmmana::calculate_antenna(model), first);
 }
 
+TEST(Solver, PreservesTheLastPulseCurrentAtExactAndMaximumMatrixCapacity)
+{
+    // Reference currents from the SSE2 solver at 1 V. The nine-pulse LU
+    // updates rows of lengths 8 down to 1, covering all four-column tails.
+    for (const auto& [pulses, expected] : std::array{
+             std::pair{1, std::complex{0.0035593794, -0.0078903446}},
+             std::pair{5, std::complex{0.0075910101, 0.0005388528}},
+             std::pair{9, std::complex{0.0045972234, 0.0006735919}}})
+    {
+        SCOPED_TRACE(pulses);
+        auto model = dipole(pulses + 1);
+        model.environment.pulse_limit = pulses;
+
+        const auto result = qmmana::calculate_antenna(model);
+
+        ASSERT_EQ(result.pulses.size(), static_cast<std::size_t>(pulses));
+        EXPECT_LE(std::abs(result.pulses.back().amperes - expected), 1.0e-7);
+
+        model.environment.pulse_limit = static_cast<int>(qmmana::max_pulses);
+        EXPECT_EQ(qmmana::calculate_antenna(model), result);
+    }
+}
+
 TEST(Solver, TwentyOneRequestedSegmentsRequireTwentyOnePulseSlots)
 {
     auto model = dipole(21);
@@ -643,6 +674,25 @@ TEST(Solver, PropagatesObserverExceptionsAndRestoresTheNextCalculation)
     EXPECT_EQ(qmmana::calculate_antenna(model), first);
 }
 
+TEST(Solver, UsesTheValidatedPatternStepWhenAnObserverEditsTheParameters)
+{
+    const auto model = dipole();
+    qmmana::CalculationParameters parameters;
+    parameters.pattern_step_deg = 1;
+    const auto expected = qmmana::calculate_antenna(model, parameters);
+    qmmana::CalculationCallbacks callbacks;
+    callbacks.progress = [&](qmmana::CalculationStage stage)
+    {
+        if (stage == qmmana::CalculationStage::solving)
+            parameters.pattern_step_deg = 0;
+    };
+
+    const auto actual = qmmana::calculate_antenna(model, parameters, callbacks);
+
+    EXPECT_EQ(parameters.pattern_step_deg, 0);
+    EXPECT_EQ(actual, expected);
+}
+
 TEST(Solver, DoublingAllExcitationsDoublesCurrentsAndQuadruplesAcceptedPower)
 {
     auto model = dipole();
@@ -719,6 +769,40 @@ TEST(Solver, MatchesBasicForAResonantHairpinMonopole)
     // MMANA-GAL Basic 3.5.3.82, ANT/Short/Magnetic loops/hairpin monopol.maa.
     EXPECT_NEAR(*result.resistance_ohm, 39.28401184, 0.02);
     EXPECT_NEAR(*result.reactance_ohm, -231.81410217, 0.02);
+}
+
+TEST(SolverTasks, UsesAvailableLogicalProcessorsWhenThereIsEnoughWork)
+{
+    using qmmana::legacy::calculation_task_count;
+
+    EXPECT_EQ(calculation_task_count(256, 24), 24U);
+    EXPECT_EQ(calculation_task_count(256, 64), 64U);
+    EXPECT_EQ(calculation_task_count(3, 64), 3U);
+    EXPECT_EQ(calculation_task_count(0, 64), 1U);
+    EXPECT_EQ(calculation_task_count(256, 0), 1U);
+}
+
+TEST(Solver, PreservesTheLoadedGroundedArraySolutionAcrossMatrixBlocks)
+{
+    auto model = dipole();
+    model.wires = {{0, 0, 0, 0, 0, 5.1, 0.001, 128},
+                   {3, 0, 0, 3, 0, 4.7, 0.001, 100}};
+    model.sources = {{"w1b", 0, 1}};
+    model.environment.type = 1;
+    model.loads = {complex_load(2, 15)};
+    model.loads.front().position = "w1b";
+
+    const auto result = qmmana::calculate_antenna(model);
+
+    // Sequential MININEC, with reflected contributions and a load at ground.
+    ASSERT_EQ(result.pulses.size(), 228U);
+    ASSERT_TRUE(result.resistance_ohm.has_value());
+    ASSERT_TRUE(result.reactance_ohm.has_value());
+    EXPECT_NEAR(*result.resistance_ohm, 30.065958, 0.01);
+    EXPECT_NEAR(*result.reactance_ohm, -0.422263, 0.01);
+    EXPECT_NEAR(result.pulses[128].amperes.real(), -0.006731012, 1.0e-6);
+    EXPECT_NEAR(result.pulses[128].amperes.imag(), -0.010638450, 1.0e-6);
+    EXPECT_EQ(qmmana::calculate_antenna(model), result);
 }
 
 TEST(Solver, PreservesImpedanceForExcitationBelowTheFloatRange)
@@ -798,6 +882,238 @@ TEST(Solver, FarFieldSamplesPreserveDirectionOrderAndSumPolarizedPower)
         const double polarized_power = std::pow(10.0, sample[0] / 10) + std::pow(10.0, sample[1] / 10);
         EXPECT_NEAR(sample[2], 10 * std::log10(polarized_power), 1.0e-4);
     }
+}
+
+TEST(Solver, ReusesSolvedCurrentsForTheGridAndRejectsStaleSolutions)
+{
+    auto model = dipole();
+    model.environment.type = 2;
+    model.environment.height_m = 10;
+    model.environment.media = {{13, 0.005, qmmana::missing_value, qmmana::missing_value}};
+    qmmana::CalculationParameters cuts;
+    cuts.retain_far_field_solution = true;
+    const auto solved = qmmana::calculate_antenna(model, cuts);
+    ASSERT_TRUE(solved.far_field_solution);
+
+    qmmana::CalculationParameters grid;
+    for (int azimuth = 0; azimuth < 360; azimuth += 5)
+    {
+        for (int zenith = 0; zenith <= 90; zenith += 5)
+            grid.far_field.push_back({static_cast<double>(zenith), static_cast<double>(azimuth)});
+    }
+
+    const auto direct = qmmana::calculate_antenna(model, grid);
+    grid.far_field_solution = solved.far_field_solution;
+    const auto sampled = qmmana::calculate_antenna(model, grid);
+    EXPECT_EQ(sampled.far_field_solution, solved.far_field_solution);
+    EXPECT_EQ(sampled.far_field_dbi, direct.far_field_dbi);
+    EXPECT_EQ(sampled.horizontal_pattern, solved.horizontal_pattern);
+    EXPECT_EQ(sampled.vertical_pattern, solved.vertical_pattern);
+
+    // Check an uneven subdivision against single-direction calls.
+    for (const std::size_t i : {0U, 17U, 633U, 1367U})
+    {
+        auto single = grid;
+        single.far_field = {grid.far_field[i]};
+        const auto point = qmmana::calculate_antenna(model, single);
+        ASSERT_EQ(point.far_field_dbi.size(), 1U);
+        EXPECT_EQ(point.far_field_dbi.front(), direct.far_field_dbi.at(i));
+    }
+
+    grid.frequency_mhz = 14.3;
+    auto fresh = grid;
+    fresh.far_field_solution.reset();
+    EXPECT_EQ(qmmana::calculate_antenna(model, grid), qmmana::calculate_antenna(model, fresh));
+
+    grid.frequency_mhz = 0;
+    fresh.frequency_mhz = 0;
+    model.environment.height_m += 1;
+    EXPECT_EQ(qmmana::calculate_antenna(model, grid), qmmana::calculate_antenna(model, fresh));
+}
+
+TEST(Solver, RetainsCurrentsFromASampledGridWithoutRetainingItsSamples)
+{
+    const auto model = dipole();
+    qmmana::CalculationParameters first;
+    first.retain_far_field_solution = true;
+    first.far_field = {{90, 0}, {45, 90}};
+    const auto solved = qmmana::calculate_antenna(model, first);
+    ASSERT_TRUE(solved.far_field_solution);
+
+    qmmana::CalculationParameters next;
+    next.far_field = {{60, 180}, {20, 45}, {90, 0}};
+    const auto direct = qmmana::calculate_antenna(model, next);
+    next.far_field_solution = solved.far_field_solution;
+    auto sampled = qmmana::calculate_antenna(model, next);
+
+    EXPECT_EQ(sampled.far_field_solution, solved.far_field_solution);
+    sampled.far_field_solution.reset();
+    EXPECT_EQ(sampled, direct);
+
+    // A changed frequency needs new currents, which can seed the next grid.
+    next.frequency_mhz = 14.3;
+    next.retain_far_field_solution = true;
+    const auto changed = qmmana::calculate_antenna(model, next);
+    ASSERT_TRUE(changed.far_field_solution);
+    EXPECT_NE(changed.far_field_solution, solved.far_field_solution);
+    EXPECT_DOUBLE_EQ(changed.frequency_mhz, next.frequency_mhz);
+}
+
+TEST(Solver, RetainsTheModelUsedToSolveWhenAnObserverChangesTheHeight)
+{
+    auto model = dipole();
+    model.environment.type = 2;
+    model.environment.height_m = 10;
+    const auto original = model;
+    qmmana::CalculationParameters cuts;
+    cuts.retain_far_field_solution = true;
+    qmmana::CalculationCallbacks callbacks;
+    callbacks.progress = [&](qmmana::CalculationStage stage)
+    {
+        if (stage == qmmana::CalculationStage::solving)
+            model.environment.height_m = 11;
+    };
+
+    const auto solved = qmmana::calculate_antenna(model, cuts, callbacks);
+    ASSERT_TRUE(solved.far_field_solution);
+    ASSERT_EQ(model.environment.height_m, 11);
+
+    qmmana::CalculationParameters grid;
+    grid.far_field = {{60, 45}};
+    const auto expected = qmmana::calculate_antenna(model, grid);
+    grid.far_field_solution = solved.far_field_solution;
+
+    EXPECT_EQ(qmmana::calculate_antenna(original, grid).far_field_solution, solved.far_field_solution);
+    EXPECT_EQ(qmmana::calculate_antenna(model, grid), expected);
+}
+
+TEST(Solver, KeepsTheSavedSolutionAndDirectionsAliveAcrossCallbacks)
+{
+    const auto model = dipole();
+    qmmana::CalculationParameters cuts;
+    cuts.retain_far_field_solution = true;
+    qmmana::CalculationParameters grid;
+    grid.far_field = {{60, 45}, {90, 0}};
+    const auto expected = qmmana::calculate_antenna(model, grid);
+    grid.far_field_solution = qmmana::calculate_antenna(model, cuts).far_field_solution;
+    ASSERT_TRUE(grid.far_field_solution);
+    const std::weak_ptr<const qmmana::FarFieldSolution> saved = grid.far_field_solution;
+    qmmana::CalculationCallbacks callbacks;
+    callbacks.progress = [&](qmmana::CalculationStage stage)
+    {
+        if (stage == qmmana::CalculationStage::preparing)
+            grid.far_field.front() = {15, 60};
+
+        if (stage == qmmana::CalculationStage::solving)
+            grid.far_field_solution.reset();
+    };
+
+    const auto sampled = qmmana::calculate_antenna(model, grid, callbacks);
+
+    EXPECT_FALSE(grid.far_field_solution);
+    ASSERT_TRUE(sampled.far_field_solution);
+    EXPECT_EQ(sampled.far_field_solution, saved.lock());
+    EXPECT_EQ(sampled.far_field_dbi, expected.far_field_dbi);
+}
+
+TEST(SolverCancellation, StopsAtMatrixCheckpointsAndAllowsAnotherSolve)
+{
+    const auto model = dipole(240);
+    const auto caller = std::this_thread::get_id();
+    const auto expected = qmmana::calculate_antenna(model);
+
+    for (const auto checkpoint : {"FILL MATRIX", "FACTOR MATRIX"})
+    {
+        SCOPED_TRACE(checkpoint);
+        std::stop_source cancellation;
+        qmmana::CalculationCallbacks callbacks;
+        callbacks.stop_token = cancellation.get_token();
+        callbacks.log = [&](std::string_view message)
+        {
+            EXPECT_EQ(std::this_thread::get_id(), caller);
+            EXPECT_FALSE(cancellation.stop_requested());
+
+            if (message.starts_with(checkpoint))
+                cancellation.request_stop();
+        };
+        callbacks.progress = [&](qmmana::CalculationStage stage)
+        {
+            EXPECT_EQ(std::this_thread::get_id(), caller);
+            EXPECT_NE(stage, qmmana::CalculationStage::complete);
+        };
+
+        try
+        {
+            static_cast<void>(qmmana::calculate_antenna(model, {}, callbacks));
+            FAIL() << "Expected cancellation during matrix calculation";
+        }
+        catch (const qmmana::SolverError& error)
+        {
+            EXPECT_EQ(error.code(), qmmana::SolverErrorCode::cancelled);
+        }
+
+        EXPECT_TRUE(cancellation.stop_requested());
+        EXPECT_EQ(qmmana::calculate_antenna(model), expected);
+    }
+}
+
+TEST(SolverCancellation, StopsProcessingDirectionsDuringGridSampling)
+{
+    constexpr std::size_t directions = 2664;
+    constexpr std::size_t cancel_after = 32;
+    std::atomic_size_t visited{0};
+    std::stop_source cancellation;
+
+    try
+    {
+        qmmana::legacy::for_each_far_field_direction(directions, 19, cancellation.get_token(), [&](std::size_t)
+        {
+            if (++visited >= cancel_after)
+                cancellation.request_stop();
+        });
+        FAIL() << "Cancelled grid completed successfully";
+    }
+    catch (const qmmana::SolverError& error)
+    {
+        EXPECT_EQ(error.code(), qmmana::SolverErrorCode::cancelled);
+    }
+
+    EXPECT_GE(visited.load(), cancel_after);
+    EXPECT_LT(visited.load(), directions);
+}
+
+TEST(SolverCancellation, CancellingBeforeGridSamplingLeavesTheSavedSolutionUsable)
+{
+    const auto model = dipole();
+    qmmana::CalculationParameters parameters;
+    parameters.retain_far_field_solution = true;
+    const auto solved = qmmana::calculate_antenna(model, parameters);
+    ASSERT_TRUE(solved.far_field_solution);
+    parameters.far_field = qmmana::make_far_field_grid({0, 5, 37}, {0, 5, 72});
+    const auto expected = qmmana::calculate_antenna(model, parameters);
+    parameters.far_field_solution = solved.far_field_solution;
+    std::stop_source cancellation;
+    qmmana::CalculationCallbacks callbacks;
+    callbacks.stop_token = cancellation.get_token();
+    callbacks.progress = [&](qmmana::CalculationStage stage)
+    {
+        if (stage == qmmana::CalculationStage::solving)
+            cancellation.request_stop();
+    };
+
+    try
+    {
+        static_cast<void>(qmmana::calculate_antenna(model, parameters, callbacks));
+        FAIL() << "Cancelled sampling returned a result";
+    }
+    catch (const qmmana::SolverError& error)
+    {
+        EXPECT_EQ(error.code(), qmmana::SolverErrorCode::cancelled);
+    }
+
+    const auto retry = qmmana::calculate_antenna(model, parameters);
+    EXPECT_EQ(retry.far_field_solution, solved.far_field_solution);
+    EXPECT_EQ(retry.far_field_dbi, expected.far_field_dbi);
 }
 
 TEST(Solver, NearFieldExportsPreserveLaterRealGroundFarFieldCalculations)

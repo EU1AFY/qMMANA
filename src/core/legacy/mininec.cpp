@@ -18,23 +18,37 @@
 /*********************************************************************
     MININEC3 Convert by JE3HHT (Makoto.Mori) 1999.
 *********************************************************************/
+#include "calculation_tasks.h"
 #include "legacy.h"
 #include "mininec.h"
+#include "mininec_kernel.h"
 #include "rounding.h"
 #include "result.h"
 
+#include <qmmana/core/solver/solver_error.h>
+
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <complex>
 #include <cstddef>
+#include <future>
 #include <initializer_list>
 #include <limits>
 #include <memory>
+#include <new>
 #include <stdexcept>
 #include <span>
 #include <utility>
 #include <vector>
+
+#ifdef QMMANA_USE_AVX2
+#include "lu_row_avx2.h"
+#ifdef _MSC_VER
+#include <intrin.h>
+#endif
+#endif
 
 #if defined(__SSE2__) || defined(_M_X64) || (defined(_M_IX86_FP) && _M_IX86_FP >= 2)
 #include <emmintrin.h>
@@ -102,11 +116,8 @@ struct NecStorage
           ef(x.size()), l(ef.size()), m(ef.size()),
           matrix_midpoints(x.size()),
           connections(checked_product(ci.size(), 3)), pi(ci.size()), wi(ci.size()), ei(ef.size()),
-          matrix_positions(ci.size()),
-          zr(checked_product(ci.size(), ci.size())), zi(zr.size())
+          matrix_positions(ci.size())
     {
-        // Check the combined matrix byte estimate independently of element counts.
-        (void)checked_product(zr.size(), 2 * sizeof(float));
     }
 
     int& connection(int pulse, int end) noexcept
@@ -137,51 +148,6 @@ void MininecCalculation::require_pulse(int pulse)
     if (pulse < 1 || pulse > N)
         throw std::out_of_range("MININEC pulse index is outside the solved model");
 }
-
-static void require_field_grid(std::initializer_list<int> counts)
-{
-    constexpr std::size_t maximum_samples = 1000000;
-    std::size_t samples = 1;
-
-    for (const int count : counts)
-    {
-        if (count < 1 || static_cast<std::size_t>(count) > maximum_samples / samples)
-            throw std::invalid_argument("MININEC field grid exceeds one million samples");
-        samples *= static_cast<std::size_t>(count);
-    }
-}
-
-// Sampling uses the same numerical routines, with local output observers. S875
-// reuses aH as magnetic-field scratch; restore it because S621 uses it for the
-// physical ground heights. Grid and observer state are restored on exceptions.
-struct MininecCalculation::FieldStateGuard
-{
-    MininecCalculation& calculation;
-    std::vector<FarFieldSample>* saved_far = calculation.far_samples;
-    double saved_za = calculation.ZA, saved_zc = calculation.ZC;
-    double saved_aa = calculation.AA, saved_ac = calculation.AC;
-    int saved_nz = calculation.NZ, saved_na = calculation.NA;
-    std::array<double, EMAX + 1> saved_height = calculation.aH;
-
-    explicit FieldStateGuard(MininecCalculation& owner) : calculation(owner)
-    {
-    }
-
-    ~FieldStateGuard()
-    {
-        calculation.far_samples = saved_far;
-        calculation.ZA = saved_za;
-        calculation.ZC = saved_zc;
-        calculation.AA = saved_aa;
-        calculation.AC = saved_ac;
-        calculation.NZ = saved_nz;
-        calculation.NA = saved_na;
-        calculation.aH = saved_height;
-    }
-
-    FieldStateGuard(const FieldStateGuard&) = delete;
-    FieldStateGuard& operator=(const FieldStateGuard&) = delete;
-};
 
 static double POW(double d, int n)
 {
@@ -216,7 +182,7 @@ static double POW(double d, int n)
 /*------------------------------------------------------------------
     ********** KERNEL EVALUATION OF INTEGRALS I2 & I3 **********
 -------------------------------------------------------------------*/
-void MininecCalculation::S28(void)
+void MininecCalculation::Kernel::S28(void)
 {
 /*
 S28  :S171,S173
@@ -267,7 +233,7 @@ S28  :S171,S173
 }
 
 #ifdef QMMANA_USE_SLEEF
-void MininecCalculation::AccumulateReducedQuadraturePair(double node)
+void MininecCalculation::Kernel::AccumulateReducedQuadraturePair(double node)
 {
     const __m128d t = _mm_div_pd(_mm_set_pd(.5 - node, node + .5), _mm_set1_pd(F2));
     const bool reflected = K < 0;
@@ -298,7 +264,7 @@ void MininecCalculation::AccumulateReducedQuadraturePair(double node)
 }
 #endif
 
-void MininecCalculation::S56(void)
+void MininecCalculation::Kernel::S56(void)
 {
 /*
     REM ***** PSI(P1,P2,P3) = T1 + J * T2 **********
@@ -318,7 +284,7 @@ void MininecCalculation::S56(void)
     L135();
 }
 
-void MininecCalculation::S66(void)
+void MininecCalculation::Kernel::S66(void)
 {
 /*
 S66  :S998
@@ -335,7 +301,7 @@ S66  :S998
     L135();
 }
 
-void MininecCalculation::S75(void)
+void MininecCalculation::Kernel::S75(void)
 {
 /*
 S75  :S991
@@ -352,7 +318,7 @@ S75  :S991
     L135();
 }
 
-void MininecCalculation::S87(void)
+void MininecCalculation::Kernel::S87(void)
 {
 /*
     REM ----- ENTRIES REQUIRED FOR IMPEDANCE MATRIX CALCULATION
@@ -383,7 +349,7 @@ S87  :S283,S292,S300,S309
     L113();
 }
 
-void MininecCalculation::S102(void)
+void MininecCalculation::Kernel::S102(void)
 {
 /*
     REM ----- S(M) GOES IN (X1,Y1,Z1) FOR VECTOR POTENTIAL
@@ -412,7 +378,7 @@ S102 :S252,S259
     L113();
 }
 
-void MininecCalculation::L113(void)
+void MininecCalculation::Kernel::L113(void)
 {
 /*
     REM ----- S(U)-S(M) GOES IN (X2,Y2,Z2)
@@ -454,7 +420,7 @@ L113 :L99
     L135();
 }
 
-void MininecCalculation::L135(void)
+void MininecCalculation::Kernel::L135(void)
 {
     D0=X2*X2+Y2*Y2+Z2*Z2;
 
@@ -565,124 +531,90 @@ void MininecCalculation::L135(void)
     T2 = S4 * T2;
 }
 
-void MininecCalculation::S184(void)
+static void check_matrix_stop(const std::stop_token& stop)
 {
-/*
-    REM ********** COMPLEX SQUARE ROOT **********
-    REM ----- W6+I*W7=sqrt(Z6+I*Z7)
-S184 :S629,S778
-    T6=sqrt((ABS(Z6)+sqrt(Z6*Z6+Z7*Z7))/2)
-    T7=ABS(Z7)/2/T6
-    IF Z6<0 THEN L191
-    W6=T6
-    W7=T7
-    IF Z7<0 THEN W7=-T7
-    RETURN
-L191 :L186
-    W6=T7
-    W7=T6
-    IF Z7<0 THEN W7=-T6
-    RETURN
-*/
-    T6=sqrt((ABS(Z6)+sqrt(Z6*Z6+Z7*Z7))/2);
-    T7=ABS(Z7)/2/T6;
-
-    if( Z6 < 0 )
-    {
-        W6=T7;
-        W7=T6;
-
-        if( Z7 < 0 )
-            W7=-T6;
-    }
-    else
-    {
-        W6=T6;
-        W7=T7;
-
-        if( Z7 < 0 )
-            W7=-T7;
-    }
+    if (stop.stop_requested())
+        throw SolverError(SolverErrorCode::cancelled, "Calculation cancelled");
 }
 
-void MininecCalculation::S196(void)
+// A block owns either a band of paired diagonals or a group of rows. The
+// caller participates and joins all workers before the next matrix phase.
+template<class Process>
+static void for_matrix_blocks(int count, int block_size, int useful_tasks,
+                              const std::stop_token& stop, const Process& process)
+{
+    const int blocks = (count + block_size - 1) / block_size;
+    const auto tasks = calculation_task_count(static_cast<std::size_t>(std::min(useful_tasks, blocks)));
+    check_matrix_stop(stop);
+
+    if (tasks == 1)
+    {
+        process(0, count);
+        check_matrix_stop(stop);
+        return;
+    }
+
+    std::atomic<int> next{0};
+    const auto run = [&]()
+    {
+        while (!stop.stop_requested())
+        {
+            const int first = next.fetch_add(block_size, std::memory_order_relaxed);
+
+            if (first >= count)
+                break;
+
+            process(first, std::min(first + block_size, count));
+        }
+    };
+    std::vector<std::future<void>> workers;
+    workers.reserve(tasks - 1);
+
+    for (std::size_t i = 1; i < tasks && !stop.stop_requested(); ++i)
+        workers.push_back(std::async(std::launch::async | std::launch::deferred, run));
+
+    run();
+
+    for (auto& worker : workers)
+        worker.get();
+
+    check_matrix_stop(stop);
+}
+
+// Both the transpose and the shifted copy at (J+1, I+1) preserve |I-J|.
+// Keep a pair of diagonals on one worker and visit it in the original row
+// order so a copied direct contribution precedes the reflected contribution.
+void MininecCalculation::Kernel::fill_diagonals(int first, int last, const std::stop_token& stop)
 {
     const std::span matrix_real{storage->zr};
     const std::span matrix_imag{storage->zi};
-    const std::span current_real{storage->cr};
-    const std::span current_imag{storage->ci};
-    const std::span pivot{storage->pi};
-    const std::span feed_pulse{storage->ei};
-    const std::span excitation_real{storage->l};
-    const std::span excitation_imag{storage->m};
-    const std::span positions{storage->matrix_positions};
-    const auto pulse_count = static_cast<std::size_t>(N);
-    const auto source_count = static_cast<std::size_t>(NS);
-    const auto matrix_norm = [&](std::size_t index)
+    const std::span<const int> positions{storage->matrix_positions};
+
+    for (I = 1; I <= N && !stop.stop_requested(); ++I)
     {
-        const double re = matrix_real[index];
-        const double im = matrix_imag[index];
-        return re * re + im * im;
-    };
+        const int observation_first = storage->connection(I, 1);
+        const int observation_last = storage->connection(I, 2);
+        I1 = ABS(observation_first);
+        I2 = ABS(observation_last);
+        const auto observation_first_wire = static_cast<std::size_t>(I1);
+        const auto observation_last_wire = static_cast<std::size_t>(I2);
+        const int observation_position = positions[static_cast<std::size_t>(I)];
+        F4 = SGN(observation_first) * aS[observation_first_wire];
+        F5 = SGN(observation_last) * aS[observation_last_wire];
+        T5 = F4 * aCA[observation_first_wire] + F5 * aCA[observation_last_wire];
+        T6 = F4 * aCB[observation_first_wire] + F5 * aCB[observation_last_wire];
+        T7 = F4 * aCG[observation_first_wire] + F5 * aCG[observation_last_wire];
 
-    const bool solve_currents = FLG != 2;
+        if (observation_first == -observation_last)
+            T7 = aS[observation_first_wire] * (aCG[observation_first_wire] + aCG[observation_last_wire]);
 
-    if (solve_currents && FLG != 1)
-    {
-        /*    REM ----- BEGIN MATRIX FILL TIME CALCULATION*/
-    //    Print("BEGIN MATRIX FILL");
-        Print("FILL MATRIX...");
+        const bool reusable_observation = I1 == I2 &&
+            (aCA[observation_first_wire] + aCB[observation_first_wire] == 0 ||
+             observation_first == observation_last);
 
-        // The geometry already includes the corrections at connected wire ends.
-        // Each pulse reads only the midpoints immediately before and after it.
-        const auto save_midpoint = [&](std::size_t left)
+        const auto fill_columns = [&](int begin, int end)
         {
-            const auto right = left + 1;
-            storage->matrix_midpoints[left] = {
-                (storage->x[left] + storage->x[right]) / 2,
-                (storage->y[left] + storage->y[right]) / 2,
-                storage->z[left] + storage->z[right]};
-        };
-        for (std::size_t pulse = 1; pulse <= pulse_count; ++pulse)
-        {
-            const int position = 2 * storage->wi[pulse] + static_cast<int>(pulse) - 1;
-            positions[pulse] = position;
-            save_midpoint(static_cast<std::size_t>(position - 1));
-            save_midpoint(static_cast<std::size_t>(position));
-        }
-
-        /*    REM ----- ZERO IMPEDANCE MATRIX*/
-        for( I = 1; I <= N; I++ )
-        {
-            IX1 = GETREF(I,1);
-            std::fill_n(matrix_real.begin() + static_cast<std::ptrdiff_t>(IX1), N, 0.0F);
-            std::fill_n(matrix_imag.begin() + static_cast<std::ptrdiff_t>(IX1), N, 0.0F);
-        }
-
-        // Fill one observation row at a time.
-        for (I = 1; I <= N; I++)
-        {
-            const int observation_first = storage->connection(I, 1);
-            const int observation_last = storage->connection(I, 2);
-            I1 = ABS(observation_first);
-            I2 = ABS(observation_last);
-            const auto observation_first_wire = static_cast<std::size_t>(I1);
-            const auto observation_last_wire = static_cast<std::size_t>(I2);
-            const int observation_position = positions[static_cast<std::size_t>(I)];
-            F4 = SGN(observation_first) * aS[observation_first_wire];
-            F5 = SGN(observation_last) * aS[observation_last_wire];
-            T5 = F4 * aCA[observation_first_wire] + F5 * aCA[observation_last_wire];
-            T6 = F4 * aCB[observation_first_wire] + F5 * aCB[observation_last_wire];
-            T7 = F4 * aCG[observation_first_wire] + F5 * aCG[observation_last_wire];
-
-            if (observation_first == -observation_last)
-                T7 = aS[observation_first_wire] * (aCG[observation_first_wire] + aCG[observation_last_wire]);
-
-            const bool reusable_observation = I1 == I2 &&
-                (aCA[observation_first_wire] + aCB[observation_first_wire] == 0 ||
-                 observation_first == observation_last);
-
-            for (J = 1; J <= N; J++)
+            for (J = begin; J <= end; ++J)
             {
                 const int source_first = storage->connection(J, 1);
                 const int source_last = storage->connection(J, 2);
@@ -854,9 +786,252 @@ void MininecCalculation::S196(void)
                     matrix_imag[IX1] = matrix_imag[IX2];
                 }
             }
+        };
 
-            PCT = I / N;
+        // Offsets are in [first, last). Include the main diagonal only once.
+        fill_columns(std::max(1, I - last + 1), I - std::max(first, 1));
+        fill_columns(I + first, std::min(N, I + last - 1));
+    }
+}
+
+static double matrix_norm(const NecStorage& matrix, unsigned int index)
+{
+    const double re = matrix.zr[index];
+    const double im = matrix.zi[index];
+    return re * re + im * im;
+}
+
+#ifdef QMMANA_USE_AVX2
+static bool supports_avx2() noexcept
+{
+#ifdef _MSC_VER
+    int registers[4]{};
+    __cpuid(registers, 0);
+
+    if (registers[0] < 7)
+        return false;
+
+    // Only read XCR0 with OSXSAVE enabled. Both XMM and YMM state must be saved.
+    __cpuidex(registers, 1, 0);
+    constexpr int osxsave_and_avx = (1 << 27) | (1 << 28);
+
+    if ((registers[2] & osxsave_and_avx) != osxsave_and_avx || (_xgetbv(0) & 6) != 6)
+        return false;
+
+    __cpuidex(registers, 7, 0);
+    return (registers[1] & (1 << 5)) != 0;
+#else
+    return __builtin_cpu_supports("avx2");
+#endif
+}
+#endif
+
+void MininecCalculation::factor_matrix()
+{
+#ifdef QMMANA_USE_AVX2
+    static const bool use_avx2 = supports_avx2();
+#endif
+    const std::span matrix_real{storage->zr};
+    const std::span matrix_imag{storage->zi};
+    const auto update_row = [&](int row, int pivot, int first, int columns)
+    {
+        const auto multiplier = GETREF(row, pivot);
+        const double multiplier_re = matrix_real[multiplier];
+        const double multiplier_im = matrix_imag[multiplier];
+        const auto upper_start = GETREF(pivot, first);
+        const float* const upper_real = matrix_real.data() + upper_start;
+        const float* const upper_imag = matrix_imag.data() + upper_start;
+        const auto row_start = GETREF(row, first);
+        float* const row_real = matrix_real.data() + row_start;
+        float* const row_imag = matrix_imag.data() + row_start;
+        int column = 0;
+
+#ifdef QMMANA_USE_AVX2
+        if (use_avx2 && columns >= 4)
+        {
+            column = update_lu_row_avx2(row_real, row_imag, upper_real, upper_imag,
+                                         multiplier_re, multiplier_im, columns);
         }
+#endif
+#ifdef QMMANA_MININEC_SSE2
+        // Update two independent columns with the legacy double operations,
+        // rounding each result back to float before the next pivot.
+        const auto load_pair = [](const float* values)
+        {
+            return _mm_cvtps_pd(_mm_castsi128_ps(_mm_loadl_epi64(reinterpret_cast<const __m128i*>(values))));
+        };
+        const auto store_pair = [](float* values, __m128d updated)
+        {
+            _mm_storel_epi64(reinterpret_cast<__m128i*>(values), _mm_castps_si128(_mm_cvtpd_ps(updated)));
+        };
+        const __m128d re = _mm_set1_pd(multiplier_re);
+        const __m128d im = _mm_set1_pd(multiplier_im);
+
+        for (; column + 1 < columns; column += 2)
+        {
+            const __m128d u_re = load_pair(upper_real + column);
+            const __m128d u_im = load_pair(upper_imag + column);
+            const __m128d delta_re = _mm_sub_pd(_mm_mul_pd(u_re, re), _mm_mul_pd(u_im, im));
+            const __m128d delta_im = _mm_add_pd(_mm_mul_pd(u_re, im), _mm_mul_pd(u_im, re));
+            store_pair(row_real + column, _mm_sub_pd(load_pair(row_real + column), delta_re));
+            store_pair(row_imag + column, _mm_sub_pd(load_pair(row_imag + column), delta_im));
+        }
+#endif
+        for (; column < columns; ++column)
+        {
+            const double upper_re = upper_real[column];
+            const double upper_im = upper_imag[column];
+            row_real[column] = static_cast<float>(row_real[column] - (upper_re * multiplier_re - upper_im * multiplier_im));
+            row_imag[column] = static_cast<float>(row_imag[column] - (upper_re * multiplier_im + upper_im * multiplier_re));
+        }
+    };
+
+    // Factor a narrow panel first. Swapping whole rows moves the multipliers
+    // and the untouched trailing columns together. Each trailing entry
+    // then sees the same sequence of pivots and float stores as in scalar LU.
+    constexpr int panel_width = 32;
+    constexpr int rows_per_block = 8;
+    constexpr int entries_per_task = 16384;
+
+    for (int first = 1; first < N; first += panel_width)
+    {
+        // Finish a small trailing matrix in one serial pass.
+        const int remaining = std::max(0, N - first + 1 - panel_width);
+        const int tasks = remaining * remaining / entries_per_task;
+        const int last = tasks < 2 ? N : N - remaining;
+
+        for (int k = first; k <= last && k < N; ++k)
+        {
+            check_matrix_stop(calculation_stop);
+            int pivot = k;
+            const auto diagonal = GETREF(k, k);
+            double norm = matrix_norm(*storage, diagonal);
+
+            for (int row = k + 1; row <= N; ++row)
+            {
+                const double candidate = matrix_norm(*storage, GETREF(row, k));
+
+                if (candidate >= norm)
+                {
+                    pivot = row;
+                    norm = candidate;
+                }
+            }
+
+            require_positive_pivot(norm);
+
+            if (pivot != k)
+            {
+                const auto a = GETREF(k, 1);
+                const auto b = GETREF(pivot, 1);
+                std::swap_ranges(matrix_real.data() + a, matrix_real.data() + a + N, matrix_real.data() + b);
+                std::swap_ranges(matrix_imag.data() + a, matrix_imag.data() + a + N, matrix_imag.data() + b);
+            }
+
+            storage->pi[static_cast<std::size_t>(k)] = pivot;
+            const double pivot_re = matrix_real[diagonal];
+            const double pivot_im = matrix_imag[diagonal];
+
+            for (int row = k + 1; row <= N; ++row)
+            {
+                const auto index = GETREF(row, k);
+                const double row_re = matrix_real[index];
+                const double row_im = matrix_imag[index];
+                matrix_real[index] = static_cast<float>((row_re * pivot_re + row_im * pivot_im) / norm);
+                matrix_imag[index] = static_cast<float>((row_im * pivot_re - row_re * pivot_im) / norm);
+
+                if (k < last)
+                    update_row(row, k, k + 1, last - k);
+            }
+        }
+
+        if (last == N)
+            break;
+
+        // Finish the pivot rows in order. All rows below them are independent.
+        for (int row = first + 1; row <= last; ++row)
+        {
+            for (int k = first; k < row; ++k)
+                update_row(row, k, last + 1, remaining);
+        }
+
+        for_matrix_blocks(remaining, rows_per_block, tasks, calculation_stop, [&](int begin, int end)
+        {
+            for (int row = last + 1 + begin; row <= last + end && !calculation_stop.stop_requested(); ++row)
+            {
+                for (int k = first; k <= last; ++k)
+                    update_row(row, k, last + 1, remaining);
+            }
+        });
+    }
+
+    check_matrix_stop(calculation_stop);
+}
+
+void MininecCalculation::S196(void)
+{
+    auto& matrix_real = storage->zr;
+    auto& matrix_imag = storage->zi;
+    const std::span current_real{storage->cr};
+    const std::span current_imag{storage->ci};
+    const std::span pivot{storage->pi};
+    const std::span feed_pulse{storage->ei};
+    const std::span excitation_real{storage->l};
+    const std::span excitation_imag{storage->m};
+    const std::span positions{storage->matrix_positions};
+    const auto pulse_count = static_cast<std::size_t>(N);
+    const auto source_count = static_cast<std::size_t>(NS);
+
+    const bool solve_currents = FLG != 2;
+
+    if (solve_currents && FLG != 1)
+    {
+        Print("FILL MATRIX...");
+        check_matrix_stop(calculation_stop);
+
+        // GETREF uses one-based indices with stride N. Start each assembly
+        // with zero contributions, including entries later filled by symmetry.
+        const auto entries = checked_product(pulse_count + 1, pulse_count + 1);
+        (void)checked_product(entries, 2 * sizeof(float));
+
+        try
+        {
+            matrix_real.assign(entries, 0.0F);
+            check_matrix_stop(calculation_stop);
+            matrix_imag.assign(entries, 0.0F);
+        }
+        catch (const std::bad_alloc&)
+        {
+            throw SolverError(SolverErrorCode::insufficient_memory, "Could not allocate MININEC matrix");
+        }
+
+        check_matrix_stop(calculation_stop);
+
+        // The geometry already includes the corrections at connected wire ends.
+        // Each pulse reads only the midpoints immediately before and after it.
+        const auto save_midpoint = [&](std::size_t left)
+        {
+            const auto right = left + 1;
+            storage->matrix_midpoints[left] = {
+                (storage->x[left] + storage->x[right]) / 2,
+                (storage->y[left] + storage->y[right]) / 2,
+                storage->z[left] + storage->z[right]};
+        };
+
+        for (std::size_t pulse = 1; pulse <= pulse_count; ++pulse)
+        {
+            const int position = 2 * storage->wi[pulse] + static_cast<int>(pulse) - 1;
+            positions[pulse] = position;
+            save_midpoint(static_cast<std::size_t>(position - 1));
+            save_midpoint(static_cast<std::size_t>(position));
+        }
+
+        constexpr int diagonals_per_block = 16;
+        constexpr int entries_per_task = 4096;
+        for_matrix_blocks(N, diagonals_per_block, N * N / entries_per_task, calculation_stop, [&](int first, int last)
+        {
+            Kernel(*this).fill_diagonals(first, last, calculation_stop);
+        });
 
         if (NL != 0)
         {
@@ -900,7 +1075,8 @@ void MininecCalculation::S196(void)
 
                 F2 = 1 / M;
 
-                if (storage->connection(J, 1) == -storage->connection(J, 2) && K < 0)
+                // The old image loop always left K negative at this point.
+                if (storage->connection(J, 1) == -storage->connection(J, 2))
                     F2 = 2 / M;
 
                 IX1 = GETREF(J, J);
@@ -909,120 +1085,8 @@ void MininecCalculation::S196(void)
             }
         }
 
-        /* REM ********** IMPEDANCE MATRIX FACTORIZATION **********    */
-        /* REM ----- BEGIN MATRIX FACTOR TIME CALCULATION            */
-    //    Print("BEGIN FACTOR MATRIX");
         Print("FACTOR MATRIX...");
-        X=N;
-        PCTN=X*(X-1)*(X+X-1);
-
-        for( K = 1; K < N; K++ )
-        {
-            /* REM ----- SEARCH FOR PIVOT    */
-            IX1 = GETREF(K,K);
-            T=matrix_norm(IX1);
-    //        T=GetAdd(REFDIM(aZR,IX1), REFDIM(aZI,IX1));
-            I1=K;
-
-            for( I = K+1; I <= N; I++ )
-            {
-                IX1 = GETREF(I,K);
-                T1=matrix_norm(IX1);
-    //            T1=GetAdd(REFDIM(aZR,IX1), REFDIM(aZI,IX1));
-
-                if( T1 >= T )
-                {
-                    I1=I;
-                    T=T1;
-                }
-            }
-
-            /* REM ----- EXCHANGE ROWS K AND I1    */
-            require_positive_pivot(T);
-
-            if( I1 != K )
-            {
-                IX1 = GETREF(K,1);
-                IX2 = GETREF(I1,1);
-
-                for( J = 1; J <= N; J++ )
-                {
-                    T1=matrix_real[IX1];
-                    T2=matrix_imag[IX1];
-                    matrix_real[IX1]=matrix_real[IX2];
-                    matrix_imag[IX1]=matrix_imag[IX2];
-                    matrix_real[IX2]=static_cast<float>(T1);
-                    matrix_imag[IX2]=static_cast<float>(T2);
-                    IX1++; IX2++;
-                }
-            }
-
-            pivot[static_cast<std::size_t>(K)]=I1;
-
-            const auto upper_start = GETREF(K, K + 1);
-            const float* const upper_real = matrix_real.data() + upper_start;
-            const float* const upper_imag = matrix_imag.data() + upper_start;
-            const int columns = N - K;
-
-            /* REM ----- SUBTRACT ROW K FROM ROWS K+1 TO N    */
-            for( I=K+1; I <= N; I++ )
-            {
-                /* REM ----- COMPUTE MULTIPLIER L(I,K)    */
-                IX1 = GETREF(I,K);
-                IX2 = GETREF(K,K);
-                const double row_re = matrix_real[IX1];
-                const double row_im = matrix_imag[IX1];
-                const double pivot_re = matrix_real[IX2];
-                const double pivot_im = matrix_imag[IX2];
-                // Use the same rounded multiplier for elimination and substitution.
-                matrix_real[IX1] = static_cast<float>((row_re * pivot_re + row_im * pivot_im) / T);
-                matrix_imag[IX1] = static_cast<float>((row_im * pivot_re - row_re * pivot_im) / T);
-                const double multiplier_re = matrix_real[IX1];
-                const double multiplier_im = matrix_imag[IX1];
-                const auto row_start = GETREF(I, K + 1);
-                float* const row_real = matrix_real.data() + row_start;
-                float* const row_imag = matrix_imag.data() + row_start;
-                int column = 0;
-
-#ifdef QMMANA_MININEC_SSE2
-                // Update two independent columns with the legacy double operations,
-                // rounding each result back to float before the next pivot.
-                const auto load_pair = [](const float* values)
-                {
-                    return _mm_cvtps_pd(_mm_castsi128_ps(_mm_loadl_epi64(reinterpret_cast<const __m128i*>(values))));
-                };
-                const auto store_pair = [](float* values, __m128d updated)
-                {
-                    _mm_storel_epi64(reinterpret_cast<__m128i*>(values), _mm_castps_si128(_mm_cvtpd_ps(updated)));
-                };
-                const __m128d re = _mm_set1_pd(multiplier_re);
-                const __m128d im = _mm_set1_pd(multiplier_im);
-
-                for (; column + 1 < columns; column += 2)
-                {
-                    const __m128d u_re = load_pair(upper_real + column);
-                    const __m128d u_im = load_pair(upper_imag + column);
-                    const __m128d delta_re = _mm_sub_pd(_mm_mul_pd(u_re, re), _mm_mul_pd(u_im, im));
-                    const __m128d delta_im = _mm_add_pd(_mm_mul_pd(u_re, im), _mm_mul_pd(u_im, re));
-                    store_pair(row_real + column, _mm_sub_pd(load_pair(row_real + column), delta_re));
-                    store_pair(row_imag + column, _mm_sub_pd(load_pair(row_imag + column), delta_im));
-                }
-#endif
-                for (; column < columns; ++column)
-                {
-                    const double upper_re = upper_real[column];
-                    const double upper_im = upper_imag[column];
-                    row_real[column] = static_cast<float>(row_real[column] - (upper_re * multiplier_re - upper_im * multiplier_im));
-                    row_imag[column] = static_cast<float>(row_imag[column] - (upper_re * multiplier_im + upper_im * multiplier_re));
-                }
-            }
-
-            X=N-K;
-            PCT=1-X*(X-1)*(X+X-1)/PCTN;
-        }
-
-        /* REM ----- END MATRIX FACTOR TIME CALCULATION    */
-    //    Print("FACTOR MATRIX: ");
+        factor_matrix();
     }
 
     if (solve_currents)
@@ -1080,6 +1144,7 @@ void MininecCalculation::S196(void)
         /* REM ----- FORWARD ELIMINATION    */
         for( I=2; I <= N; I++ )
         {
+            check_matrix_stop(calculation_stop);
             T1=0;
             T2=0;
             IX1 = GETREF(I,1);
@@ -1098,6 +1163,7 @@ void MininecCalculation::S196(void)
         /* REM ----- BACK SUBSTITUTION        */
         for( I=N; I >= 1; I-- )
         {
+            check_matrix_stop(calculation_stop);
             T1=0;
             T2=0;
 
@@ -1114,8 +1180,7 @@ void MininecCalculation::S196(void)
             }
 
             IX1 = GETREF(I,I);
-            T=matrix_norm(IX1);
-    //        T=GetAdd(REFDIM(aZR,IX1), REFDIM(aZI,IX1));
+            T = matrix_norm(*storage, IX1);
             require_positive_pivot(T);
             T1=static_cast<float>(current_real[static_cast<std::size_t>(I)]-T1);
             T2=static_cast<float>(current_imag[static_cast<std::size_t>(I)]-T2);
@@ -1348,245 +1413,76 @@ void MininecCalculation::S607(void)
     }
 }
 
-void MininecCalculation::S621(void)
+void MininecCalculation::prepare_far_field()
 {
-    if (FLG < 2)
-        S196();
-
-    O2 = PWR;
-
-    if (NM != 0)
-    {
-        for (I = 1; I <= NM; I++)
-        {
-            const auto medium = static_cast<std::size_t>(I);
-            Z6 = aT[medium];
-            Z7 = -aV[medium] / (2 * P * F * 8.85E-06);
-            S184();
-            D = W6 * W6 + W7 * W7;
-            aZ1[medium] = W6 / D;
-            aZ2[medium] = -W7 / D;
-        }
-    }
-
-    if (NZ == 0)
-        NZ = 1;
-
-    if (NA == 0)
-        NA = 1;
-
-    require_field_grid({NZ, NA});
+    require_solution();
+    auto solution = std::make_shared<FarField>();
+    solution->above_ground = G < 0;
+    solution->circular_boundary = TB != 1;
+    solution->radial_count = NR;
+    solution->radial_radius = RR;
+    solution->radians_per_degree = P0;
+    solution->wave_number = W;
+    solution->field_scale = G0;
     // MMANA-GAL Basic normalizes gain to power supplied without energy recovery.
-    K9f = .016678 / supplied_power_w;
-    Q1 = AA;
+    solution->normalization = .016678 / supplied_power_w;
 
-    for (I1 = 1; I1 <= NA; I1++)
+    for (int i = 1; i <= NM; ++i)
     {
-        U3 = Q1 * P0;
-        V1 = -sin(U3);
-        V2 = cos(U3);
-        Q2 = ZA;
+        const auto medium = static_cast<std::size_t>(i);
+        const auto [real, imag] = FarField::complex_root(aT[medium], -aV[medium] / (2 * P * F * 8.85E-06));
+        const double denominator = real * real + imag * imag;
+        solution->media.push_back({aU[medium], aH[medium], real / denominator, -imag / denominator});
+    }
 
-        for (I2 = 1; I2 <= NZ; I2++)
+    solution->pulses.reserve(static_cast<std::size_t>(N));
+    for (int i = 1; i <= N; ++i)
+    {
+        const auto pulse = static_cast<std::size_t>(i);
+        const auto position = static_cast<std::size_t>(2 * storage->wi[pulse] - 1 + i);
+        const bool grounded = storage->connection(i, 1) == -storage->connection(i, 2);
+        FarField::Pulse source{storage->x[position], storage->y[position], storage->z[position],
+                               storage->cr[pulse], storage->ci[pulse], grounded, {}};
+
+        for (int end = 1; end <= 2; ++end)
         {
-            U4 = Q2 * P0;
-            R3 = cos(U4);
-            T3 = -sin(U4);
-            T1 = R3 * V2;
-            T2 = -R3 * V1;
-            R1 = -T3 * V2;
-            R2 = T3 * V1;
-            X1 = 0;
-            Y1 = 0;
-            Z1 = 0;
-            X2 = 0;
-            Y2 = 0;
-            Z2 = 0;
-
-            for (K = 1; K >= G; K -= 2)
-            {
-                const bool real_reflection = K < 0 && NM != 0;
-
-                for (I = 1; I <= N; I++)
-                {
-                    const bool grounded = storage->connection(I, 1) == -storage->connection(I, 2);
-
-                    if (K <= 0 && grounded)
-                        continue;
-
-                    const auto pulse = static_cast<std::size_t>(I);
-                    J = 2 * storage->wi[pulse] - 1 + I;
-                    const auto position = static_cast<std::size_t>(J);
-
-                    double phase;
-
-                    if (real_reflection)
-                    {
-                        // Find the specular point for the real-ground reflection.
-                        T4 = 100000;
-
-                        if (R3 != 0)
-                            T4 = -storage->z[position] * T3 / R3;
-
-                        B9 = T4 * V2 + storage->x[position];
-
-                        if (TB != 1)
-                        {
-                            B9 = B9 * B9 + POW(storage->y[position] - T4 * V1, 2);
-
-                            if (B9 > 0)
-                                B9 = sqrt(B9);
-                        }
-
-                        J2 = NM;
-
-                        for (J1 = NM; J1 >= 1; J1--)
-                        {
-                            if (B9 <= aU[static_cast<std::size_t>(J1)])
-                                J2 = J1;
-                        }
-
-                        const auto medium = static_cast<std::size_t>(J2);
-                        Z4 = aZ1[medium];
-                        Z5 = aZ2[medium];
-
-                        // Include the ground screen impedance in parallel.
-                        if (NR != 0 && !(B9 > aU[1]))
-                        {
-                            R = B9 + NR * RR;
-                            Z8 = W * R * log(R / (NR * RR)) / NR;
-                            S8 = -Z5 * Z8;
-                            S9 = Z4 * Z8;
-                            T8 = Z4;
-                            T9 = Z5 + Z8;
-                            D = T8 * T8 + T9 * T9;
-                            Z4 = (S8 * T8 + S9 * T9) / D;
-                            Z5 = (S9 * T8 - S8 * T9) / D;
-                        }
-
-                        Z6 = 1 - (Z4 * Z4 - Z5 * Z5) * T3 * T3;
-                        Z7 = -(2 * Z4 * Z5) * T3 * T3;
-                        S184();
-
-                        // Vertical reflection coefficient.
-                        S8 = R3 - (W6 * Z4 - W7 * Z5);
-                        S9 = -(W6 * Z5 + W7 * Z4);
-                        T8 = R3 + (W6 * Z4 - W7 * Z5);
-                        T9 = W6 * Z5 + W7 * Z4;
-                        D = T8 * T8 + T9 * T9;
-                        V8 = (S8 * T8 + S9 * T9) / D;
-                        V9 = (S9 * T8 - S8 * T9) / D;
-
-                        // Horizontal reflection coefficient.
-                        S8 = W6 - R3 * Z4;
-                        S9 = W7 - R3 * Z5;
-                        T8 = W6 + R3 * Z4;
-                        T9 = W7 + R3 * Z5;
-                        D = T8 * T8 + T9 * T9;
-                        H8 = (S8 * T8 + S9 * T9) / D - V8;
-                        H9 = (S9 * T8 - S8 * T9) / D - V9;
-
-                        phase = W * (storage->x[position] * R1 + storage->y[position] * R2 -
-                                     (storage->z[position] - 2 * aH[medium]) * R3);
-                    }
-                    else
-                    {
-                        phase = W * (storage->x[position] * R1 + storage->y[position] * R2 +
-                                     storage->z[position] * K * R3);
-                    }
-
-                    // Both ends share the pulse position, phase and reflection data.
-                    const double phase_cos = cos(phase);
-                    const double phase_sin = sin(phase);
-                    const double pulse_real = storage->cr[pulse];
-                    const double pulse_imag = storage->ci[pulse];
-                    const double rotated_real = phase_cos * pulse_real - phase_sin * pulse_imag;
-                    const double rotated_imag = phase_cos * pulse_imag + phase_sin * pulse_real;
-
-                    for (int end = 1; end <= 2; ++end)
-                    {
-                        const int connection = storage->connection(I, end);
-                        const auto wire = static_cast<std::size_t>(ABS(connection));
-                        F3 = SGN(connection) * W * aS[wire] / 2;
-
-                        if (grounded && F3 < 0)
-                            continue;
-
-                        B1 = F3 * rotated_real;
-                        B2 = F3 * rotated_imag;
-
-                        if (!real_reflection)
-                        {
-                            if (grounded)
-                            {
-                                Z1 = Z1 + 2 * B1 * aCG[wire];
-                                Z2 = Z2 + 2 * B2 * aCG[wire];
-                            }
-                            else
-                            {
-                                X1 = X1 + K * B1 * aCA[wire];
-                                X2 = X2 + K * B2 * aCA[wire];
-                                Y1 = Y1 + K * B1 * aCB[wire];
-                                Y2 = Y2 + K * B2 * aCB[wire];
-                                Z1 = Z1 + B1 * aCG[wire];
-                                Z2 = Z2 + B2 * aCG[wire];
-                            }
-
-                            continue;
-                        }
-
-                        W6 = B1 * V8 - B2 * V9;
-                        W7 = B1 * V9 + B2 * V8;
-                        D = aCA[wire] * V1 + aCB[wire] * V2;
-                        Z6 = D * (B1 * H8 - B2 * H9);
-                        Z7 = D * (B1 * H9 + B2 * H8);
-                        X1 = X1 - (aCA[wire] * W6 + V1 * Z6);
-                        X2 = X2 - (aCA[wire] * W7 + V1 * Z7);
-                        Y1 = Y1 - (aCB[wire] * W6 + V2 * Z6);
-                        Y2 = Y2 - (aCB[wire] * W7 + V2 * Z7);
-                        Z1 = Z1 + aCG[wire] * W6;
-                        Z2 = Z2 + aCG[wire] * W7;
-                    }
-                }
-            }
-
-            H2 = -(X1 * T1 + Y1 * T2 + Z1 * T3) * G0;
-            H1 = (X2 * T1 + Y2 * T2 + Z2 * T3) * G0;
-            X4 = -(X1 * V1 + Y1 * V2) * G0;
-            X3 = (X2 * V1 + Y2 * V2) * G0;
-
-            P1 = -999;
-            P2 = P1;
-            P3 = P1;
-            T1 = K9f * (H1 * H1 + H2 * H2);
-            T2 = K9f * (X3 * X3 + X4 * X4);
-            T3 = T1 + T2;
-
-            if (T1 > 1E-30)
-                P1 = 4.343 * log(T1);
-
-            if (T2 > 1E-30)
-                P2 = 4.343 * log(T2);
-
-            if (T3 > 1E-30)
-                P3 = 4.343 * log(T3);
-
-            if (far_samples)
-                far_samples->push_back({Q2, Q1, P1, P2, P3});
-            else
-                res.SetPtn(P1, P2, P3);
-
-            Q2 = Q2 + ZC;
+            const int connection = storage->connection(i, end);
+            const auto wire = static_cast<std::size_t>(ABS(connection));
+            source.ends[static_cast<std::size_t>(end - 1)] =
+                {SGN(connection) * W * aS[wire] / 2, aCA[wire], aCB[wire], aCG[wire]};
         }
 
-        Q1 = Q1 + AC;
+        solution->pulses.push_back(source);
     }
+
+    field = std::move(solution);
 }
 
-std::array<std::complex<double>, 3> MininecCalculation::S875(
+void MininecCalculation::S621(int count, double zenith, double zenith_step, double azimuth_step)
+{
+    std::vector<FarFieldDirection> directions;
+    directions.reserve(static_cast<std::size_t>(count));
+    double azimuth = 0;
+    for (int i = 0; i < count; ++i)
+    {
+        // Preserve repeated addition, including the 0.1-degree refinement.
+        directions.push_back({zenith, azimuth});
+        zenith += zenith_step;
+        azimuth += azimuth_step;
+    }
+
+    std::vector<FarField::Gain> gains(directions.size());
+    field->sample(directions, gains, calculation_stop);
+    // SetPtn tracks the first peak in sample order.
+    for (const auto& gain : gains)
+        res.SetPtn(gain[0], gain[1], gain[2]);
+}
+
+std::array<std::complex<double>, 3> MininecCalculation::Kernel::S875(
     bool magnetic, double x_m, double y_m, double z_m, double power_w)
 {
     std::array<std::complex<double>, 3> sample{};
+    std::array<double, EMAX + 1> magnetic_field{};
     FVS = -1;
     O2 = power_w;
     F1 = sqrt(O2 / PWR);
@@ -1782,22 +1678,22 @@ std::array<std::complex<double>, 3> MininecCalculation::S875(
             switch (I)
             {
                 case 1:
-                    aH[3] = aKf[5][1] - aKf[5][2];
-                    aH[4] = aKf[6][1] - aKf[6][2];
-                    aH[5] = aKf[3][2] - aKf[3][1];
-                    aH[6] = aKf[4][2] - aKf[4][1];
+                    magnetic_field[3] = aKf[5][1] - aKf[5][2];
+                    magnetic_field[4] = aKf[6][1] - aKf[6][2];
+                    magnetic_field[5] = aKf[3][2] - aKf[3][1];
+                    magnetic_field[6] = aKf[4][2] - aKf[4][1];
                     break;
                 case 2:
-                    aH[1] = aKf[5][2] - aKf[5][1];
-                    aH[2] = aKf[6][2] - aKf[6][1];
-                    aH[5] = aH[5] - aKf[1][2] + aKf[1][1];
-                    aH[6] = aH[6] - aKf[2][2] + aKf[2][1];
+                    magnetic_field[1] = aKf[5][2] - aKf[5][1];
+                    magnetic_field[2] = aKf[6][2] - aKf[6][1];
+                    magnetic_field[5] = magnetic_field[5] - aKf[1][2] + aKf[1][1];
+                    magnetic_field[6] = magnetic_field[6] - aKf[2][2] + aKf[2][1];
                     break;
                 case 3:
-                    aH[1] = aH[1] - aKf[3][2] + aKf[3][1];
-                    aH[2] = aH[2] - aKf[4][2] + aKf[4][1];
-                    aH[3] = aH[3] + aKf[1][2] - aKf[1][1];
-                    aH[4] = aH[4] + aKf[2][2] - aKf[2][1];
+                    magnetic_field[1] = magnetic_field[1] - aKf[3][2] + aKf[3][1];
+                    magnetic_field[2] = magnetic_field[2] - aKf[4][2] + aKf[4][1];
+                    magnetic_field[3] = magnetic_field[3] + aKf[1][2] - aKf[1][1];
+                    magnetic_field[4] = magnetic_field[4] + aKf[2][2] - aKf[2][1];
                     break;
             }
 
@@ -1854,8 +1750,8 @@ std::array<std::complex<double>, 3> MininecCalculation::S875(
         for (std::size_t component = 0; component < sample.size(); ++component)
         {
             const auto slot = 2 * component + 1;
-            const double real = aH[slot];
-            const double imaginary = aH[slot + 1];
+            const double real = magnetic_field[slot];
+            const double imaginary = magnetic_field[slot + 1];
             S1 = 0;
 
             if (real || imaginary)
@@ -2011,13 +1907,6 @@ int MininecCalculation::InitAntData(ANTDEF *ap)
     /*REM ----- H MUST BE DIMENSIONED AT LEAST 6*/
     /*REM ----- MAXIMUM NUMBER OF PULSES = 50 */
     MP=env.pmax;
-
-    static constexpr std::array<double, 15> quadrature_coefficients{
-        0,
-        .288675135,.5,.430568156,.173927423,.169990522,.326072577,
-        .480144928,.050614268,.398333239,.111190517,
-        .262766205,.156853323,.091717321,.181341892
-    };
     int    i;
 
     P=4*atan(1);
@@ -2025,21 +1914,6 @@ int MininecCalculation::InitAntData(ANTDEF *ap)
     P0=P/180;
     /*REM ----- INTRINSIC IMPEDANCE OF FREE SPACE DIVIDED BY 2 PI*/
     G0=29.979221;
-
-    /*REM ---------- Q-VECTOR FOR GAUSSIAN QUADRATURE*/
-    aQ = quadrature_coefficients;
-
-    /*REM ---------- E-VECTOR FOR COEFFICIENTS OF ELLIPTIC INTEGRAL*/
-    C0 = 1.38629436112;
-    C1 = 0.09666344259;
-    C2 = 0.03590092383;
-    C3 = 0.03742563713;
-    C4 = 0.01451196212;
-    C5 = 0.5;
-    C6 = 0.12498593397;
-    C7 = 0.06880248576;
-    C8 = 0.0332835346;
-    C9 = 0.00441787012;
 
     // Set the frequency
     if( ap->cfq == 0.0 )
@@ -2475,81 +2349,32 @@ if (!SetWZ(ap, exeenv.log))
     return 1;
 }
 
-void MininecCalculation::CalCurrent(void)
+void MininecCalculation::CalCurrent(int pattern_step_deg, std::stop_token stop)
 {
-    S497();        // Calculate the currents
-//    Application->ProcessMessages();
+    calculation_stop = stop;
+    S497();
+    prepare_far_field();
 
-    Print( "FAR FIELD...");
-    res.PtnF = 1;
-    ZA = 0; ZC = 1; NZ = 91;        // Vertical
-    AA = 0; AC = 0; NA = 0;    // Horizontal
-    res.SetVert(90);        // Set up the vertical pattern at the horizontal peak
-    S621();                // Calculate the radiation pattern
+    if (pattern_step_deg == 1)
+        Print("FAR FIELD...");
 
-    ZA = 270; ZC = 1; NZ = 90;        // Vertical
-    AA = 0; AC = 0; NA = 0;    // Horizontal
-    res.SetVert(0);        // Set up the vertical pattern at the horizontal peak
-    S621();                // Calculate the radiation pattern
+    res.PtnF = pattern_step_deg;
+    res.SetVert(90 / pattern_step_deg);
+    S621(91, 0, pattern_step_deg, 0);
+    res.SetVert(0);
+    S621(90, 270, pattern_step_deg, 0);
 
-    int v = res.GetVMAX();        // Find the peak of the vertical pattern (0 to 180 degrees)
-    v = (v >= 90) ? v - 90 : 90 - v;
-    // Refine the takeoff angle
-    v++;
+    const int peak = res.GetVMAX();
+    const int zenith = std::min(90, std::abs(peak - 90) + 1);
+    res.SetElv(90 - zenith);
+    S621(21, zenith, -0.1, 0);
 
-    if( v >= 90 )
-        v = 90;
-    ZA = v; ZC = -0.1; NZ = 21;    // Vertical
-    AA = 0; AC = 0; NA = 0;            // Horizontal
-    res.SetElv(90 - v);        // Set up the fine-resolution vertical pattern
-    S621();                        // Calculate the radiation pattern
+    const double elevation = res.GetAdjElv(env.type == 0, exeenv.FixFreeAngle);
+    res.SetHori();
+    S621(360 / pattern_step_deg, std::abs(elevation - 90), 0, pattern_step_deg);
 
-    double vv = res.GetAdjElv(env.type == 0, exeenv.FixFreeAngle);    // Get the elevation angle for the calculation
-    vv = (vv >= 90) ? vv - 90 : 90 - vv;
-    ZA = double(vv); ZC = 0; NZ = 0;    // Vertical
-    AA = 0; AC = 1; NA = 360;        // Horizontal
-    res.SetHori();        // Set up the horizontal pattern at the vertical peak
-    S621();                // Calculate the radiation pattern
-
-    Print("No Fatal Error(s)");
-    res.CalcPtn(env.fbr);
-}
-
-void MininecCalculation::CalCurrentDR(void)
-{
-    S497();        // Calculate the currents
-//    Application->ProcessMessages();
-
-    res.PtnF = 2;
-    ZA = 0; ZC = 2; NZ = 91;        // Vertical
-    AA = 0; AC = 0; NA = 0;    // Horizontal
-    res.SetVert(45);        // Set up the vertical pattern at the horizontal peak
-    S621();                // Calculate the radiation pattern
-
-    ZA = 270; ZC = 2; NZ = 90;        // Vertical
-    AA = 0; AC = 0; NA = 0;    // Horizontal
-    res.SetVert(0);        // Set up the vertical pattern at the horizontal peak
-    S621();                // Calculate the radiation pattern
-
-    int v = res.GetVMAX();            // Find the peak of the vertical pattern
-    v = (v >= 90) ? v - 90 : 90 - v;
-    // Refine the takeoff angle
-    v++;
-
-    if( v >= 90 )
-        v = 90;
-    ZA = v; ZC = -0.1; NZ = 21;    // Vertical
-    AA = 0; AC = 0; NA = 0;        // Horizontal
-    res.SetElv(90 - v);            // Set up the fine-resolution vertical pattern
-    S621();                        // Calculate the radiation pattern
-
-    double vv = res.GetAdjElv(env.type == 0, exeenv.FixFreeAngle);    // Get the elevation angle for the calculation
-    vv = (vv >= 90) ? vv - 90 : 90 - vv;
-    ZA = double(vv); ZC = 0; NZ = 0;    // Vertical
-    AA = 0; AC = 2; NA = 360 / res.PtnF; // Horizontal
-    res.SetHori();        // Set up the horizontal pattern at the vertical peak
-    S621();                // Calculate the radiation pattern
-
+    if (pattern_step_deg == 1)
+        Print("No Fatal Error(s)");
     res.CalcPtn(env.fbr);
 }
 
@@ -2560,12 +2385,8 @@ int MininecCalculation::GetPlusMax(void)
 
 void MininecCalculation::CalcNewPtn(void)
 {
-    double vv = res.ElvHPtn;
-    vv = (vv >= 90) ? vv - 90 : 90 - vv;
-    ZA = double(vv); ZC = 0; NZ = 0;    // Vertical
-    AA = 0; AC = res.PtnF; NA = 360 / res.PtnF; // Horizontal
-    res.SetHori();        // Set up the horizontal pattern at the vertical peak
-    S621();                // Calculate the radiation pattern
+    res.SetHori();
+    S621(360 / res.PtnF, std::abs(static_cast<double>(res.ElvHPtn) - 90), 0, res.PtnF);
     res.ReCalcGain(env.fbr);
 }
 
@@ -2603,26 +2424,6 @@ std::array<double, 3> MininecCalculation::PulsePosition(int pulse)
     return {storage->x[static_cast<std::size_t>(segment)], storage->y[static_cast<std::size_t>(segment)], storage->z[static_cast<std::size_t>(segment)]};
 }
 
-FarFieldSample MininecCalculation::GetFarField(double zenith_deg, double azimuth_deg)
-{
-    require_solution();
-
-    if (!std::isfinite(zenith_deg) || !std::isfinite(azimuth_deg))
-        throw std::invalid_argument("Far-field angles must be finite");
-    FieldStateGuard guard(*this);
-    std::vector<FarFieldSample> samples;
-    samples.reserve(1);
-    far_samples = &samples;
-    ZA = zenith_deg; ZC = 0; NZ = 1;
-    AA = azimuth_deg; AC = 0; NA = 1;
-    S621();
-
-    if (samples.size() != 1 || !std::isfinite(samples.front().vertical_dbi) ||
-        !std::isfinite(samples.front().horizontal_dbi) || !std::isfinite(samples.front().total_dbi))
-        throw NumericalError("MININEC far field is not finite");
-
-    return samples.front();
-}
 
 std::array<std::complex<double>, 3> MininecCalculation::GetNearField(
     bool magnetic, double x_m, double y_m, double z_m, double power_w)
@@ -2632,8 +2433,8 @@ std::array<std::complex<double>, 3> MininecCalculation::GetNearField(
     if (!std::isfinite(x_m) || !std::isfinite(y_m) || !std::isfinite(z_m) ||
         !std::isfinite(power_w) || power_w < 0.0)
         throw std::invalid_argument("Near-field coordinates/power are invalid");
-    FieldStateGuard guard(*this);
-    const auto sample = S875(magnetic, x_m, y_m, z_m, power_w);
+
+    const auto sample = Kernel(*this).S875(magnetic, x_m, y_m, z_m, power_w);
 
     for (const auto& component : sample)
     {
@@ -2651,10 +2452,7 @@ int MininecCalculation::InitNEC(int maximum)
 
     try
     {
-        const auto capacity = static_cast<std::size_t>(maximum);
-        const auto count = capacity + 1;
-        (void)checked_product(checked_product(count, count), 2 * sizeof(float));
-        storage = std::make_unique<NecStorage>(capacity);
+        storage = std::make_unique<NecStorage>(static_cast<std::size_t>(maximum));
         return maximum;
     }
     catch (const std::bad_alloc&)
