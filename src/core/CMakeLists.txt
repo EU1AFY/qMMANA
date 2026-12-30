@@ -16,6 +16,7 @@ add_library(qmmana_core STATIC
     optimization_search.cpp
     solver.cpp
     solver_detail.h
+    legacy/calculation_tasks.h
     legacy/geometry.cpp
     legacy/geometry_error.h
     legacy/numerical_error.h
@@ -23,6 +24,7 @@ add_library(qmmana_core STATIC
     legacy/far_field.cpp
     legacy/far_field_tasks.h
     legacy/mininec.cpp
+    legacy/mininec_kernel.h
     legacy/result.cpp
     swr.cpp
     swr_bandwidth.cpp

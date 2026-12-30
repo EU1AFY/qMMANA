@@ -3,6 +3,7 @@
 #include "observer_failure.h"
 #include "published_mininec_dipole.h"
 
+#include "legacy/calculation_tasks.h"
 #include "legacy/far_field_tasks.h"
 
 #include <qmmana/core/field_grid.h>
@@ -23,6 +24,7 @@
 #include <stdexcept>
 #include <stop_token>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -746,6 +748,40 @@ TEST(Solver, MatchesBasicForAResonantHairpinMonopole)
     EXPECT_NEAR(*result.reactance_ohm, -231.81410217, 0.02);
 }
 
+TEST(SolverTasks, UsesAvailableLogicalProcessorsWhenThereIsEnoughWork)
+{
+    using qmmana::legacy::calculation_task_count;
+
+    EXPECT_EQ(calculation_task_count(256, 24), 24U);
+    EXPECT_EQ(calculation_task_count(256, 64), 64U);
+    EXPECT_EQ(calculation_task_count(3, 64), 3U);
+    EXPECT_EQ(calculation_task_count(0, 64), 1U);
+    EXPECT_EQ(calculation_task_count(256, 0), 1U);
+}
+
+TEST(Solver, PreservesTheLoadedGroundedArraySolutionAcrossMatrixBlocks)
+{
+    auto model = dipole();
+    model.wires = {{0, 0, 0, 0, 0, 5.1, 0.001, 128},
+                   {3, 0, 0, 3, 0, 4.7, 0.001, 100}};
+    model.sources = {{"w1b", 0, 1}};
+    model.environment.type = 1;
+    model.loads = {complex_load(2, 15)};
+    model.loads.front().position = "w1b";
+
+    const auto result = qmmana::calculate_antenna(model);
+
+    // Sequential MININEC, with reflected contributions and a load at ground.
+    ASSERT_EQ(result.pulses.size(), 228U);
+    ASSERT_TRUE(result.resistance_ohm.has_value());
+    ASSERT_TRUE(result.reactance_ohm.has_value());
+    EXPECT_NEAR(*result.resistance_ohm, 30.065958, 0.01);
+    EXPECT_NEAR(*result.reactance_ohm, -0.422263, 0.01);
+    EXPECT_NEAR(result.pulses[128].amperes.real(), -0.006731012, 1.0e-6);
+    EXPECT_NEAR(result.pulses[128].amperes.imag(), -0.010638450, 1.0e-6);
+    EXPECT_EQ(qmmana::calculate_antenna(model), result);
+}
+
 TEST(Solver, PreservesImpedanceForExcitationBelowTheFloatRange)
 {
     auto model = dipole();
@@ -927,6 +963,47 @@ TEST(Solver, KeepsTheSavedSolutionAndDirectionsAliveAcrossCallbacks)
     ASSERT_TRUE(sampled.far_field_solution);
     EXPECT_EQ(sampled.far_field_solution, saved.lock());
     EXPECT_EQ(sampled.far_field_dbi, expected.far_field_dbi);
+}
+
+TEST(SolverCancellation, StopsAtMatrixCheckpointsAndAllowsAnotherSolve)
+{
+    const auto model = dipole(240);
+    const auto caller = std::this_thread::get_id();
+    const auto expected = qmmana::calculate_antenna(model);
+
+    for (const auto checkpoint : {"FILL MATRIX", "FACTOR MATRIX"})
+    {
+        SCOPED_TRACE(checkpoint);
+        std::stop_source cancellation;
+        qmmana::CalculationCallbacks callbacks;
+        callbacks.stop_token = cancellation.get_token();
+        callbacks.log = [&](std::string_view message)
+        {
+            EXPECT_EQ(std::this_thread::get_id(), caller);
+            EXPECT_FALSE(cancellation.stop_requested());
+
+            if (message.starts_with(checkpoint))
+                cancellation.request_stop();
+        };
+        callbacks.progress = [&](qmmana::CalculationStage stage)
+        {
+            EXPECT_EQ(std::this_thread::get_id(), caller);
+            EXPECT_NE(stage, qmmana::CalculationStage::complete);
+        };
+
+        try
+        {
+            static_cast<void>(qmmana::calculate_antenna(model, {}, callbacks));
+            FAIL() << "Expected cancellation during matrix calculation";
+        }
+        catch (const qmmana::SolverError& error)
+        {
+            EXPECT_EQ(error.code(), qmmana::SolverErrorCode::cancelled);
+        }
+
+        EXPECT_TRUE(cancellation.stop_requested());
+        EXPECT_EQ(qmmana::calculate_antenna(model), expected);
+    }
 }
 
 TEST(SolverCancellation, StopsProcessingDirectionsDuringGridSampling)

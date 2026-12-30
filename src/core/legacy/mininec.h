@@ -61,32 +61,22 @@ private:
             exeenv.log(std::format(format, std::forward<Args>(args)...));
     }
 
-    void S28();
-    void AccumulateReducedQuadraturePair(double node);
-    void S56();
-    void S66();
-    void S75();
-    void S87();
-    void S102();
-    void L113();
-    void L135();
+    class Kernel;
+    void factor_matrix();
     void S196();
     void S497();
     void S572();
     void S607();
     void prepare_far_field();
     void S621(int count, double zenith, double zenith_step, double azimuth_step);
-    std::array<std::complex<double>, 3> S875(
-        bool magnetic, double x_m, double y_m, double z_m, double power_w);
     void S1299();
 
     std::unique_ptr<NecStorage> storage;
     std::shared_ptr<const FarField> field;
-    std::stop_token pattern_stop;
+    std::stop_token calculation_stop;
 
     unsigned int pmax{}; // Number of pulses in the calculation
     unsigned int IX1{};
-    unsigned int IX2{};
 
     double HeightOff{};
     ANTDEF* pAp{};
@@ -97,10 +87,8 @@ private:
     char Lc{};
 
 
-    int I{}, I1{}, I2{}, I3{}, I4{}, I5{}, I6{};
-    int J{}, J1{}, J2{}, J3{}, J8{}, J9{};
-    int K{};
-    int L{};
+    int I{}, I1{}, I2{}, I3{}, I4{}, I6{};
+    int J{}, K{}, L{};
     int L1{}, L2{}, L3{}, L4{};
     int N{}, N1{}, N2{};
     int NL{}, NM{}, NS{}, NR{}, NW{};
@@ -110,50 +98,35 @@ private:
     int G{};
     int Gi{};
     int TB{};
-    int P1i{}, P2i{}, P3i{}, P4i{};
 
-    double A1{}, A3{}, A4{};
-    double B{}, B1{};
-    double C{}, C0{}, C1{}, C2{}, C3{}, C4{}, C5{}, C6{}, C7{}, C8{}, C9{};
+    double C{};
     double CRd{}, CI{}, CO{}, CT{};
-    double D{}, D0{}, D1{}, D2{};
+    double D{}, D1{}, D2{};
     double E{};
     double F{};
     double FLG{};
-    double FVS{};
-    double F1{}, F2{}, F3{}, F4{}, F5{}, F6{}, F7{}, F8{};
+    double F2{}, F3{}, F5{};
     double G0{};
     double LI{}, LR{};
     double M{};
     double O2{};
-    double P{}, P0{}, P1{}, P2{}, P3{};
-    double PK{};
-    double PCT{}, PCTN{}, PWR{};
+    double P{}, P0{};
+    double PWR{};
     double supplied_power_w{};
     double R{};
     double RR{};
-    double S{}, S0{}, S1{}, S2{}, S4{};
-    double X{}, X0{}, X1{}, X2{}, X3{}, X5{};
-    double XX{};
-    double T{}, T1{}, T2{}, T3{}, T4{}, T5{}, T6{}, T7{};
-    double U1{}, U2{}, U3{}, U4{}, U5{}, U6{}, U7{}, U8{};
-    double V0{}, V1{}, V2{}, V3{};
+    double S{}, S0{}, S1{}, S2{};
+    double X1{}, X2{}, X3{};
+    double T{}, T1{}, T2{};
+    double U1{}, U2{};
     double VM{}, VP{};
-    double W{}, W0{}, W1{}, W2{};
-    double Y0{}, Y1{}, Y2{}, Y3{}, Y5{};
-    double YY{};
-    double Z0{}, Z1{}, Z2{}, Z3{}, Z5{};
-    double ZZ{};
-    double D3{};
+    double W{}, W2{};
+    double Y1{}, Y2{}, Y3{};
+    double Z1{}, Z2{}, Z3{};
     double SRM{};
-    double A2{};
 
-    double I1f{}, I2f{}, I3f{}, I6f{};
+    double I1f{}, I2f{}, I3f{};
     double J1f{}, J2f{}, J3f{};
-
-    /*Array*/
-    std::array<std::array<double, 3>, 7> aKf{};
-    std::array<double, 15> aQ{};
 
     /*    DIM A(50),CA(50),CB(50),CG(50),J1(50),J2(50,2),N(50,2),S(50)*/
     std::array<double, WZMAX + 1> aA{};

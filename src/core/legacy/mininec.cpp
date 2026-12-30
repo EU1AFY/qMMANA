@@ -18,16 +18,22 @@
 /*********************************************************************
     MININEC3 Convert by JE3HHT (Makoto.Mori) 1999.
 *********************************************************************/
+#include "calculation_tasks.h"
 #include "legacy.h"
 #include "mininec.h"
+#include "mininec_kernel.h"
 #include "rounding.h"
 #include "result.h"
 
+#include <qmmana/core/solver/solver_error.h>
+
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <complex>
 #include <cstddef>
+#include <future>
 #include <initializer_list>
 #include <limits>
 #include <memory>
@@ -171,7 +177,7 @@ static double POW(double d, int n)
 /*------------------------------------------------------------------
     ********** KERNEL EVALUATION OF INTEGRALS I2 & I3 **********
 -------------------------------------------------------------------*/
-void MininecCalculation::S28(void)
+void MininecCalculation::Kernel::S28(void)
 {
 /*
 S28  :S171,S173
@@ -222,7 +228,7 @@ S28  :S171,S173
 }
 
 #ifdef QMMANA_USE_SLEEF
-void MininecCalculation::AccumulateReducedQuadraturePair(double node)
+void MininecCalculation::Kernel::AccumulateReducedQuadraturePair(double node)
 {
     const __m128d t = _mm_div_pd(_mm_set_pd(.5 - node, node + .5), _mm_set1_pd(F2));
     const bool reflected = K < 0;
@@ -253,7 +259,7 @@ void MininecCalculation::AccumulateReducedQuadraturePair(double node)
 }
 #endif
 
-void MininecCalculation::S56(void)
+void MininecCalculation::Kernel::S56(void)
 {
 /*
     REM ***** PSI(P1,P2,P3) = T1 + J * T2 **********
@@ -273,7 +279,7 @@ void MininecCalculation::S56(void)
     L135();
 }
 
-void MininecCalculation::S66(void)
+void MininecCalculation::Kernel::S66(void)
 {
 /*
 S66  :S998
@@ -290,7 +296,7 @@ S66  :S998
     L135();
 }
 
-void MininecCalculation::S75(void)
+void MininecCalculation::Kernel::S75(void)
 {
 /*
 S75  :S991
@@ -307,7 +313,7 @@ S75  :S991
     L135();
 }
 
-void MininecCalculation::S87(void)
+void MininecCalculation::Kernel::S87(void)
 {
 /*
     REM ----- ENTRIES REQUIRED FOR IMPEDANCE MATRIX CALCULATION
@@ -338,7 +344,7 @@ S87  :S283,S292,S300,S309
     L113();
 }
 
-void MininecCalculation::S102(void)
+void MininecCalculation::Kernel::S102(void)
 {
 /*
     REM ----- S(M) GOES IN (X1,Y1,Z1) FOR VECTOR POTENTIAL
@@ -367,7 +373,7 @@ S102 :S252,S259
     L113();
 }
 
-void MininecCalculation::L113(void)
+void MininecCalculation::Kernel::L113(void)
 {
 /*
     REM ----- S(U)-S(M) GOES IN (X2,Y2,Z2)
@@ -409,7 +415,7 @@ L113 :L99
     L135();
 }
 
-void MininecCalculation::L135(void)
+void MininecCalculation::Kernel::L135(void)
 {
     D0=X2*X2+Y2*Y2+Z2*Z2;
 
@@ -520,85 +526,90 @@ void MininecCalculation::L135(void)
     T2 = S4 * T2;
 }
 
+static void check_matrix_stop(const std::stop_token& stop)
+{
+    if (stop.stop_requested())
+        throw SolverError(SolverErrorCode::cancelled, "Calculation cancelled");
+}
 
-void MininecCalculation::S196(void)
+// A block owns either a band of paired diagonals or a group of rows. The
+// caller participates and joins all workers before the next matrix phase.
+template<class Process>
+static void for_matrix_blocks(int count, int block_size, int useful_tasks,
+                              const std::stop_token& stop, const Process& process)
+{
+    const int blocks = (count + block_size - 1) / block_size;
+    const auto tasks = calculation_task_count(static_cast<std::size_t>(std::min(useful_tasks, blocks)));
+    check_matrix_stop(stop);
+
+    if (tasks == 1)
+    {
+        process(0, count);
+        check_matrix_stop(stop);
+        return;
+    }
+
+    std::atomic<int> next{0};
+    const auto run = [&]()
+    {
+        while (!stop.stop_requested())
+        {
+            const int first = next.fetch_add(block_size, std::memory_order_relaxed);
+
+            if (first >= count)
+                break;
+
+            process(first, std::min(first + block_size, count));
+        }
+    };
+    std::vector<std::future<void>> workers;
+    workers.reserve(tasks - 1);
+
+    for (std::size_t i = 1; i < tasks && !stop.stop_requested(); ++i)
+        workers.push_back(std::async(std::launch::async | std::launch::deferred, run));
+
+    run();
+
+    for (auto& worker : workers)
+        worker.get();
+
+    check_matrix_stop(stop);
+}
+
+// Both the transpose and the shifted copy at (J+1, I+1) preserve |I-J|.
+// Keep a pair of diagonals on one worker and visit it in the original row
+// order so a copied direct contribution precedes the reflected contribution.
+void MininecCalculation::Kernel::fill_diagonals(int first, int last, const std::stop_token& stop)
 {
     const std::span matrix_real{storage->zr};
     const std::span matrix_imag{storage->zi};
-    const std::span current_real{storage->cr};
-    const std::span current_imag{storage->ci};
-    const std::span pivot{storage->pi};
-    const std::span feed_pulse{storage->ei};
-    const std::span excitation_real{storage->l};
-    const std::span excitation_imag{storage->m};
-    const std::span positions{storage->matrix_positions};
-    const auto pulse_count = static_cast<std::size_t>(N);
-    const auto source_count = static_cast<std::size_t>(NS);
-    const auto matrix_norm = [&](std::size_t index)
+    const std::span<const int> positions{storage->matrix_positions};
+
+    for (I = 1; I <= N && !stop.stop_requested(); ++I)
     {
-        const double re = matrix_real[index];
-        const double im = matrix_imag[index];
-        return re * re + im * im;
-    };
+        const int observation_first = storage->connection(I, 1);
+        const int observation_last = storage->connection(I, 2);
+        I1 = ABS(observation_first);
+        I2 = ABS(observation_last);
+        const auto observation_first_wire = static_cast<std::size_t>(I1);
+        const auto observation_last_wire = static_cast<std::size_t>(I2);
+        const int observation_position = positions[static_cast<std::size_t>(I)];
+        F4 = SGN(observation_first) * aS[observation_first_wire];
+        F5 = SGN(observation_last) * aS[observation_last_wire];
+        T5 = F4 * aCA[observation_first_wire] + F5 * aCA[observation_last_wire];
+        T6 = F4 * aCB[observation_first_wire] + F5 * aCB[observation_last_wire];
+        T7 = F4 * aCG[observation_first_wire] + F5 * aCG[observation_last_wire];
 
-    const bool solve_currents = FLG != 2;
+        if (observation_first == -observation_last)
+            T7 = aS[observation_first_wire] * (aCG[observation_first_wire] + aCG[observation_last_wire]);
 
-    if (solve_currents && FLG != 1)
-    {
-        /*    REM ----- BEGIN MATRIX FILL TIME CALCULATION*/
-    //    Print("BEGIN MATRIX FILL");
-        Print("FILL MATRIX...");
+        const bool reusable_observation = I1 == I2 &&
+            (aCA[observation_first_wire] + aCB[observation_first_wire] == 0 ||
+             observation_first == observation_last);
 
-        // The geometry already includes the corrections at connected wire ends.
-        // Each pulse reads only the midpoints immediately before and after it.
-        const auto save_midpoint = [&](std::size_t left)
+        const auto fill_columns = [&](int begin, int end)
         {
-            const auto right = left + 1;
-            storage->matrix_midpoints[left] = {
-                (storage->x[left] + storage->x[right]) / 2,
-                (storage->y[left] + storage->y[right]) / 2,
-                storage->z[left] + storage->z[right]};
-        };
-        for (std::size_t pulse = 1; pulse <= pulse_count; ++pulse)
-        {
-            const int position = 2 * storage->wi[pulse] + static_cast<int>(pulse) - 1;
-            positions[pulse] = position;
-            save_midpoint(static_cast<std::size_t>(position - 1));
-            save_midpoint(static_cast<std::size_t>(position));
-        }
-
-        /*    REM ----- ZERO IMPEDANCE MATRIX*/
-        for( I = 1; I <= N; I++ )
-        {
-            IX1 = GETREF(I,1);
-            std::fill_n(matrix_real.begin() + static_cast<std::ptrdiff_t>(IX1), N, 0.0F);
-            std::fill_n(matrix_imag.begin() + static_cast<std::ptrdiff_t>(IX1), N, 0.0F);
-        }
-
-        // Fill one observation row at a time.
-        for (I = 1; I <= N; I++)
-        {
-            const int observation_first = storage->connection(I, 1);
-            const int observation_last = storage->connection(I, 2);
-            I1 = ABS(observation_first);
-            I2 = ABS(observation_last);
-            const auto observation_first_wire = static_cast<std::size_t>(I1);
-            const auto observation_last_wire = static_cast<std::size_t>(I2);
-            const int observation_position = positions[static_cast<std::size_t>(I)];
-            F4 = SGN(observation_first) * aS[observation_first_wire];
-            F5 = SGN(observation_last) * aS[observation_last_wire];
-            T5 = F4 * aCA[observation_first_wire] + F5 * aCA[observation_last_wire];
-            T6 = F4 * aCB[observation_first_wire] + F5 * aCB[observation_last_wire];
-            T7 = F4 * aCG[observation_first_wire] + F5 * aCG[observation_last_wire];
-
-            if (observation_first == -observation_last)
-                T7 = aS[observation_first_wire] * (aCG[observation_first_wire] + aCG[observation_last_wire]);
-
-            const bool reusable_observation = I1 == I2 &&
-                (aCA[observation_first_wire] + aCB[observation_first_wire] == 0 ||
-                 observation_first == observation_last);
-
-            for (J = 1; J <= N; J++)
+            for (J = begin; J <= end; ++J)
             {
                 const int source_first = storage->connection(J, 1);
                 const int source_last = storage->connection(J, 2);
@@ -770,9 +781,207 @@ void MininecCalculation::S196(void)
                     matrix_imag[IX1] = matrix_imag[IX2];
                 }
             }
+        };
 
-            PCT = I / N;
+        // Offsets are in [first, last). Include the main diagonal only once.
+        fill_columns(std::max(1, I - last + 1), I - std::max(first, 1));
+        fill_columns(I + first, std::min(N, I + last - 1));
+    }
+}
+
+static double matrix_norm(const NecStorage& matrix, unsigned int index)
+{
+    const double re = matrix.zr[index];
+    const double im = matrix.zi[index];
+    return re * re + im * im;
+}
+
+void MininecCalculation::factor_matrix()
+{
+    const std::span matrix_real{storage->zr};
+    const std::span matrix_imag{storage->zi};
+    const auto update_row = [&](int row, int pivot, int first, int columns)
+    {
+        const auto multiplier = GETREF(row, pivot);
+        const double multiplier_re = matrix_real[multiplier];
+        const double multiplier_im = matrix_imag[multiplier];
+        const auto upper_start = GETREF(pivot, first);
+        const float* const upper_real = matrix_real.data() + upper_start;
+        const float* const upper_imag = matrix_imag.data() + upper_start;
+        const auto row_start = GETREF(row, first);
+        float* const row_real = matrix_real.data() + row_start;
+        float* const row_imag = matrix_imag.data() + row_start;
+        int column = 0;
+
+#ifdef QMMANA_MININEC_SSE2
+        // Update two independent columns with the legacy double operations,
+        // rounding each result back to float before the next pivot.
+        const auto load_pair = [](const float* values)
+        {
+            return _mm_cvtps_pd(_mm_castsi128_ps(_mm_loadl_epi64(reinterpret_cast<const __m128i*>(values))));
+        };
+        const auto store_pair = [](float* values, __m128d updated)
+        {
+            _mm_storel_epi64(reinterpret_cast<__m128i*>(values), _mm_castps_si128(_mm_cvtpd_ps(updated)));
+        };
+        const __m128d re = _mm_set1_pd(multiplier_re);
+        const __m128d im = _mm_set1_pd(multiplier_im);
+
+        for (; column + 1 < columns; column += 2)
+        {
+            const __m128d u_re = load_pair(upper_real + column);
+            const __m128d u_im = load_pair(upper_imag + column);
+            const __m128d delta_re = _mm_sub_pd(_mm_mul_pd(u_re, re), _mm_mul_pd(u_im, im));
+            const __m128d delta_im = _mm_add_pd(_mm_mul_pd(u_re, im), _mm_mul_pd(u_im, re));
+            store_pair(row_real + column, _mm_sub_pd(load_pair(row_real + column), delta_re));
+            store_pair(row_imag + column, _mm_sub_pd(load_pair(row_imag + column), delta_im));
         }
+#endif
+        for (; column < columns; ++column)
+        {
+            const double upper_re = upper_real[column];
+            const double upper_im = upper_imag[column];
+            row_real[column] = static_cast<float>(row_real[column] - (upper_re * multiplier_re - upper_im * multiplier_im));
+            row_imag[column] = static_cast<float>(row_imag[column] - (upper_re * multiplier_im + upper_im * multiplier_re));
+        }
+    };
+
+    // Factor a narrow panel first. Swapping whole rows moves the multipliers
+    // and the untouched trailing columns together. Each trailing entry
+    // then sees the same sequence of pivots and float stores as in scalar LU.
+    constexpr int panel_width = 32;
+    constexpr int rows_per_block = 8;
+    constexpr int entries_per_task = 16384;
+
+    for (int first = 1; first < N; first += panel_width)
+    {
+        // Finish a small trailing matrix in one serial pass.
+        const int remaining = std::max(0, N - first + 1 - panel_width);
+        const int tasks = remaining * remaining / entries_per_task;
+        const int last = tasks < 2 ? N : N - remaining;
+
+        for (int k = first; k <= last && k < N; ++k)
+        {
+            check_matrix_stop(calculation_stop);
+            int pivot = k;
+            const auto diagonal = GETREF(k, k);
+            double norm = matrix_norm(*storage, diagonal);
+
+            for (int row = k + 1; row <= N; ++row)
+            {
+                const double candidate = matrix_norm(*storage, GETREF(row, k));
+
+                if (candidate >= norm)
+                {
+                    pivot = row;
+                    norm = candidate;
+                }
+            }
+
+            require_positive_pivot(norm);
+
+            if (pivot != k)
+            {
+                const auto a = GETREF(k, 1);
+                const auto b = GETREF(pivot, 1);
+                std::swap_ranges(matrix_real.data() + a, matrix_real.data() + a + N, matrix_real.data() + b);
+                std::swap_ranges(matrix_imag.data() + a, matrix_imag.data() + a + N, matrix_imag.data() + b);
+            }
+
+            storage->pi[static_cast<std::size_t>(k)] = pivot;
+            const double pivot_re = matrix_real[diagonal];
+            const double pivot_im = matrix_imag[diagonal];
+
+            for (int row = k + 1; row <= N; ++row)
+            {
+                const auto index = GETREF(row, k);
+                const double row_re = matrix_real[index];
+                const double row_im = matrix_imag[index];
+                matrix_real[index] = static_cast<float>((row_re * pivot_re + row_im * pivot_im) / norm);
+                matrix_imag[index] = static_cast<float>((row_im * pivot_re - row_re * pivot_im) / norm);
+
+                if (k < last)
+                    update_row(row, k, k + 1, last - k);
+            }
+        }
+
+        if (last == N)
+            break;
+
+        // Finish the pivot rows in order. All rows below them are independent.
+        for (int row = first + 1; row <= last; ++row)
+        {
+            for (int k = first; k < row; ++k)
+                update_row(row, k, last + 1, remaining);
+        }
+
+        for_matrix_blocks(remaining, rows_per_block, tasks, calculation_stop, [&](int begin, int end)
+        {
+            for (int row = last + 1 + begin; row <= last + end && !calculation_stop.stop_requested(); ++row)
+            {
+                for (int k = first; k <= last; ++k)
+                    update_row(row, k, last + 1, remaining);
+            }
+        });
+    }
+
+    check_matrix_stop(calculation_stop);
+}
+
+void MininecCalculation::S196(void)
+{
+    const std::span matrix_real{storage->zr};
+    const std::span matrix_imag{storage->zi};
+    const std::span current_real{storage->cr};
+    const std::span current_imag{storage->ci};
+    const std::span pivot{storage->pi};
+    const std::span feed_pulse{storage->ei};
+    const std::span excitation_real{storage->l};
+    const std::span excitation_imag{storage->m};
+    const std::span positions{storage->matrix_positions};
+    const auto pulse_count = static_cast<std::size_t>(N);
+    const auto source_count = static_cast<std::size_t>(NS);
+
+    const bool solve_currents = FLG != 2;
+
+    if (solve_currents && FLG != 1)
+    {
+        Print("FILL MATRIX...");
+        check_matrix_stop(calculation_stop);
+
+        // The geometry already includes the corrections at connected wire ends.
+        // Each pulse reads only the midpoints immediately before and after it.
+        const auto save_midpoint = [&](std::size_t left)
+        {
+            const auto right = left + 1;
+            storage->matrix_midpoints[left] = {
+                (storage->x[left] + storage->x[right]) / 2,
+                (storage->y[left] + storage->y[right]) / 2,
+                storage->z[left] + storage->z[right]};
+        };
+
+        for (std::size_t pulse = 1; pulse <= pulse_count; ++pulse)
+        {
+            const int position = 2 * storage->wi[pulse] + static_cast<int>(pulse) - 1;
+            positions[pulse] = position;
+            save_midpoint(static_cast<std::size_t>(position - 1));
+            save_midpoint(static_cast<std::size_t>(position));
+        }
+
+        for (I = 1; I <= N; ++I)
+        {
+            check_matrix_stop(calculation_stop);
+            IX1 = GETREF(I, 1);
+            std::fill_n(matrix_real.begin() + static_cast<std::ptrdiff_t>(IX1), N, 0.0F);
+            std::fill_n(matrix_imag.begin() + static_cast<std::ptrdiff_t>(IX1), N, 0.0F);
+        }
+
+        constexpr int diagonals_per_block = 16;
+        constexpr int entries_per_task = 4096;
+        for_matrix_blocks(N, diagonals_per_block, N * N / entries_per_task, calculation_stop, [&](int first, int last)
+        {
+            Kernel(*this).fill_diagonals(first, last, calculation_stop);
+        });
 
         if (NL != 0)
         {
@@ -816,7 +1025,8 @@ void MininecCalculation::S196(void)
 
                 F2 = 1 / M;
 
-                if (storage->connection(J, 1) == -storage->connection(J, 2) && K < 0)
+                // The old image loop always left K negative at this point.
+                if (storage->connection(J, 1) == -storage->connection(J, 2))
                     F2 = 2 / M;
 
                 IX1 = GETREF(J, J);
@@ -825,120 +1035,8 @@ void MininecCalculation::S196(void)
             }
         }
 
-        /* REM ********** IMPEDANCE MATRIX FACTORIZATION **********    */
-        /* REM ----- BEGIN MATRIX FACTOR TIME CALCULATION            */
-    //    Print("BEGIN FACTOR MATRIX");
         Print("FACTOR MATRIX...");
-        X=N;
-        PCTN=X*(X-1)*(X+X-1);
-
-        for( K = 1; K < N; K++ )
-        {
-            /* REM ----- SEARCH FOR PIVOT    */
-            IX1 = GETREF(K,K);
-            T=matrix_norm(IX1);
-    //        T=GetAdd(REFDIM(aZR,IX1), REFDIM(aZI,IX1));
-            I1=K;
-
-            for( I = K+1; I <= N; I++ )
-            {
-                IX1 = GETREF(I,K);
-                T1=matrix_norm(IX1);
-    //            T1=GetAdd(REFDIM(aZR,IX1), REFDIM(aZI,IX1));
-
-                if( T1 >= T )
-                {
-                    I1=I;
-                    T=T1;
-                }
-            }
-
-            /* REM ----- EXCHANGE ROWS K AND I1    */
-            require_positive_pivot(T);
-
-            if( I1 != K )
-            {
-                IX1 = GETREF(K,1);
-                IX2 = GETREF(I1,1);
-
-                for( J = 1; J <= N; J++ )
-                {
-                    T1=matrix_real[IX1];
-                    T2=matrix_imag[IX1];
-                    matrix_real[IX1]=matrix_real[IX2];
-                    matrix_imag[IX1]=matrix_imag[IX2];
-                    matrix_real[IX2]=static_cast<float>(T1);
-                    matrix_imag[IX2]=static_cast<float>(T2);
-                    IX1++; IX2++;
-                }
-            }
-
-            pivot[static_cast<std::size_t>(K)]=I1;
-
-            const auto upper_start = GETREF(K, K + 1);
-            const float* const upper_real = matrix_real.data() + upper_start;
-            const float* const upper_imag = matrix_imag.data() + upper_start;
-            const int columns = N - K;
-
-            /* REM ----- SUBTRACT ROW K FROM ROWS K+1 TO N    */
-            for( I=K+1; I <= N; I++ )
-            {
-                /* REM ----- COMPUTE MULTIPLIER L(I,K)    */
-                IX1 = GETREF(I,K);
-                IX2 = GETREF(K,K);
-                const double row_re = matrix_real[IX1];
-                const double row_im = matrix_imag[IX1];
-                const double pivot_re = matrix_real[IX2];
-                const double pivot_im = matrix_imag[IX2];
-                // Use the same rounded multiplier for elimination and substitution.
-                matrix_real[IX1] = static_cast<float>((row_re * pivot_re + row_im * pivot_im) / T);
-                matrix_imag[IX1] = static_cast<float>((row_im * pivot_re - row_re * pivot_im) / T);
-                const double multiplier_re = matrix_real[IX1];
-                const double multiplier_im = matrix_imag[IX1];
-                const auto row_start = GETREF(I, K + 1);
-                float* const row_real = matrix_real.data() + row_start;
-                float* const row_imag = matrix_imag.data() + row_start;
-                int column = 0;
-
-#ifdef QMMANA_MININEC_SSE2
-                // Update two independent columns with the legacy double operations,
-                // rounding each result back to float before the next pivot.
-                const auto load_pair = [](const float* values)
-                {
-                    return _mm_cvtps_pd(_mm_castsi128_ps(_mm_loadl_epi64(reinterpret_cast<const __m128i*>(values))));
-                };
-                const auto store_pair = [](float* values, __m128d updated)
-                {
-                    _mm_storel_epi64(reinterpret_cast<__m128i*>(values), _mm_castps_si128(_mm_cvtpd_ps(updated)));
-                };
-                const __m128d re = _mm_set1_pd(multiplier_re);
-                const __m128d im = _mm_set1_pd(multiplier_im);
-
-                for (; column + 1 < columns; column += 2)
-                {
-                    const __m128d u_re = load_pair(upper_real + column);
-                    const __m128d u_im = load_pair(upper_imag + column);
-                    const __m128d delta_re = _mm_sub_pd(_mm_mul_pd(u_re, re), _mm_mul_pd(u_im, im));
-                    const __m128d delta_im = _mm_add_pd(_mm_mul_pd(u_re, im), _mm_mul_pd(u_im, re));
-                    store_pair(row_real + column, _mm_sub_pd(load_pair(row_real + column), delta_re));
-                    store_pair(row_imag + column, _mm_sub_pd(load_pair(row_imag + column), delta_im));
-                }
-#endif
-                for (; column < columns; ++column)
-                {
-                    const double upper_re = upper_real[column];
-                    const double upper_im = upper_imag[column];
-                    row_real[column] = static_cast<float>(row_real[column] - (upper_re * multiplier_re - upper_im * multiplier_im));
-                    row_imag[column] = static_cast<float>(row_imag[column] - (upper_re * multiplier_im + upper_im * multiplier_re));
-                }
-            }
-
-            X=N-K;
-            PCT=1-X*(X-1)*(X+X-1)/PCTN;
-        }
-
-        /* REM ----- END MATRIX FACTOR TIME CALCULATION    */
-    //    Print("FACTOR MATRIX: ");
+        factor_matrix();
     }
 
     if (solve_currents)
@@ -996,6 +1094,7 @@ void MininecCalculation::S196(void)
         /* REM ----- FORWARD ELIMINATION    */
         for( I=2; I <= N; I++ )
         {
+            check_matrix_stop(calculation_stop);
             T1=0;
             T2=0;
             IX1 = GETREF(I,1);
@@ -1014,6 +1113,7 @@ void MininecCalculation::S196(void)
         /* REM ----- BACK SUBSTITUTION        */
         for( I=N; I >= 1; I-- )
         {
+            check_matrix_stop(calculation_stop);
             T1=0;
             T2=0;
 
@@ -1030,8 +1130,7 @@ void MininecCalculation::S196(void)
             }
 
             IX1 = GETREF(I,I);
-            T=matrix_norm(IX1);
-    //        T=GetAdd(REFDIM(aZR,IX1), REFDIM(aZI,IX1));
+            T = matrix_norm(*storage, IX1);
             require_positive_pivot(T);
             T1=static_cast<float>(current_real[static_cast<std::size_t>(I)]-T1);
             T2=static_cast<float>(current_imag[static_cast<std::size_t>(I)]-T2);
@@ -1323,13 +1422,13 @@ void MininecCalculation::S621(int count, double zenith, double zenith_step, doub
     }
 
     std::vector<FarField::Gain> gains(directions.size());
-    field->sample(directions, gains, pattern_stop);
+    field->sample(directions, gains, calculation_stop);
     // SetPtn tracks the first peak in sample order.
     for (const auto& gain : gains)
         res.SetPtn(gain[0], gain[1], gain[2]);
 }
 
-std::array<std::complex<double>, 3> MininecCalculation::S875(
+std::array<std::complex<double>, 3> MininecCalculation::Kernel::S875(
     bool magnetic, double x_m, double y_m, double z_m, double power_w)
 {
     std::array<std::complex<double>, 3> sample{};
@@ -1758,13 +1857,6 @@ int MininecCalculation::InitAntData(ANTDEF *ap)
     /*REM ----- H MUST BE DIMENSIONED AT LEAST 6*/
     /*REM ----- MAXIMUM NUMBER OF PULSES = 50 */
     MP=env.pmax;
-
-    static constexpr std::array<double, 15> quadrature_coefficients{
-        0,
-        .288675135,.5,.430568156,.173927423,.169990522,.326072577,
-        .480144928,.050614268,.398333239,.111190517,
-        .262766205,.156853323,.091717321,.181341892
-    };
     int    i;
 
     P=4*atan(1);
@@ -1772,21 +1864,6 @@ int MininecCalculation::InitAntData(ANTDEF *ap)
     P0=P/180;
     /*REM ----- INTRINSIC IMPEDANCE OF FREE SPACE DIVIDED BY 2 PI*/
     G0=29.979221;
-
-    /*REM ---------- Q-VECTOR FOR GAUSSIAN QUADRATURE*/
-    aQ = quadrature_coefficients;
-
-    /*REM ---------- E-VECTOR FOR COEFFICIENTS OF ELLIPTIC INTEGRAL*/
-    C0 = 1.38629436112;
-    C1 = 0.09666344259;
-    C2 = 0.03590092383;
-    C3 = 0.03742563713;
-    C4 = 0.01451196212;
-    C5 = 0.5;
-    C6 = 0.12498593397;
-    C7 = 0.06880248576;
-    C8 = 0.0332835346;
-    C9 = 0.00441787012;
 
     // Set the frequency
     if( ap->cfq == 0.0 )
@@ -2224,9 +2301,10 @@ if (!SetWZ(ap, exeenv.log))
 
 void MininecCalculation::CalCurrent(int pattern_step_deg, std::stop_token stop)
 {
+    calculation_stop = stop;
     S497();
-    pattern_stop = stop;
     prepare_far_field();
+
     if (pattern_step_deg == 1)
         Print("FAR FIELD...");
 
@@ -2305,7 +2383,8 @@ std::array<std::complex<double>, 3> MininecCalculation::GetNearField(
     if (!std::isfinite(x_m) || !std::isfinite(y_m) || !std::isfinite(z_m) ||
         !std::isfinite(power_w) || power_w < 0.0)
         throw std::invalid_argument("Near-field coordinates/power are invalid");
-    const auto sample = S875(magnetic, x_m, y_m, z_m, power_w);
+
+    const auto sample = Kernel(*this).S875(magnetic, x_m, y_m, z_m, power_w);
 
     for (const auto& component : sample)
     {

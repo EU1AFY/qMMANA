@@ -1,12 +1,13 @@
 #pragma once
 
+#include "calculation_tasks.h"
+
 #include <qmmana/core/solver/solver_error.h>
 
 #include <algorithm>
 #include <cstddef>
 #include <future>
 #include <stop_token>
-#include <thread>
 #include <vector>
 
 namespace qmmana::legacy
@@ -19,9 +20,8 @@ void for_each_far_field_direction(std::size_t count, std::size_t pulse_count,
                                   std::stop_token stop, const Sample& sample)
 {
     constexpr std::size_t pulses_per_task = 4096;
-    static const std::size_t concurrency = std::clamp(std::thread::hardware_concurrency(), 1U, 16U);
     const auto useful_tasks = std::min(count * pulse_count / pulses_per_task, count);
-    const auto tasks = std::clamp(useful_tasks, std::size_t{1}, concurrency);
+    const auto tasks = calculation_task_count(useful_tasks);
     const auto calculate = [&sample, stop](std::size_t first, std::size_t last)
     {
         for (auto i = first; i < last && !stop.stop_requested(); ++i)
