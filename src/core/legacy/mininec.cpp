@@ -138,51 +138,6 @@ void MininecCalculation::require_pulse(int pulse)
         throw std::out_of_range("MININEC pulse index is outside the solved model");
 }
 
-static void require_field_grid(std::initializer_list<int> counts)
-{
-    constexpr std::size_t maximum_samples = 1000000;
-    std::size_t samples = 1;
-
-    for (const int count : counts)
-    {
-        if (count < 1 || static_cast<std::size_t>(count) > maximum_samples / samples)
-            throw std::invalid_argument("MININEC field grid exceeds one million samples");
-        samples *= static_cast<std::size_t>(count);
-    }
-}
-
-// Sampling uses the same numerical routines, with local output observers. S875
-// reuses aH as magnetic-field scratch; restore it because S621 uses it for the
-// physical ground heights. Grid and observer state are restored on exceptions.
-struct MininecCalculation::FieldStateGuard
-{
-    MininecCalculation& calculation;
-    std::vector<FarFieldSample>* saved_far = calculation.far_samples;
-    double saved_za = calculation.ZA, saved_zc = calculation.ZC;
-    double saved_aa = calculation.AA, saved_ac = calculation.AC;
-    int saved_nz = calculation.NZ, saved_na = calculation.NA;
-    std::array<double, EMAX + 1> saved_height = calculation.aH;
-
-    explicit FieldStateGuard(MininecCalculation& owner) : calculation(owner)
-    {
-    }
-
-    ~FieldStateGuard()
-    {
-        calculation.far_samples = saved_far;
-        calculation.ZA = saved_za;
-        calculation.ZC = saved_zc;
-        calculation.AA = saved_aa;
-        calculation.AC = saved_ac;
-        calculation.NZ = saved_nz;
-        calculation.NA = saved_na;
-        calculation.aH = saved_height;
-    }
-
-    FieldStateGuard(const FieldStateGuard&) = delete;
-    FieldStateGuard& operator=(const FieldStateGuard&) = delete;
-};
-
 static double POW(double d, int n)
 {
     double dd = 1.0;
@@ -565,45 +520,6 @@ void MininecCalculation::L135(void)
     T2 = S4 * T2;
 }
 
-void MininecCalculation::S184(void)
-{
-/*
-    REM ********** COMPLEX SQUARE ROOT **********
-    REM ----- W6+I*W7=sqrt(Z6+I*Z7)
-S184 :S629,S778
-    T6=sqrt((ABS(Z6)+sqrt(Z6*Z6+Z7*Z7))/2)
-    T7=ABS(Z7)/2/T6
-    IF Z6<0 THEN L191
-    W6=T6
-    W7=T7
-    IF Z7<0 THEN W7=-T7
-    RETURN
-L191 :L186
-    W6=T7
-    W7=T6
-    IF Z7<0 THEN W7=-T6
-    RETURN
-*/
-    T6=sqrt((ABS(Z6)+sqrt(Z6*Z6+Z7*Z7))/2);
-    T7=ABS(Z7)/2/T6;
-
-    if( Z6 < 0 )
-    {
-        W6=T7;
-        W7=T6;
-
-        if( Z7 < 0 )
-            W7=-T6;
-    }
-    else
-    {
-        W6=T6;
-        W7=T7;
-
-        if( Z7 < 0 )
-            W7=-T7;
-    }
-}
 
 void MininecCalculation::S196(void)
 {
@@ -1348,245 +1264,76 @@ void MininecCalculation::S607(void)
     }
 }
 
-void MininecCalculation::S621(void)
+void MininecCalculation::prepare_far_field()
 {
-    if (FLG < 2)
-        S196();
-
-    O2 = PWR;
-
-    if (NM != 0)
-    {
-        for (I = 1; I <= NM; I++)
-        {
-            const auto medium = static_cast<std::size_t>(I);
-            Z6 = aT[medium];
-            Z7 = -aV[medium] / (2 * P * F * 8.85E-06);
-            S184();
-            D = W6 * W6 + W7 * W7;
-            aZ1[medium] = W6 / D;
-            aZ2[medium] = -W7 / D;
-        }
-    }
-
-    if (NZ == 0)
-        NZ = 1;
-
-    if (NA == 0)
-        NA = 1;
-
-    require_field_grid({NZ, NA});
+    require_solution();
+    auto solution = std::make_shared<FarField>();
+    solution->above_ground = G < 0;
+    solution->circular_boundary = TB != 1;
+    solution->radial_count = NR;
+    solution->radial_radius = RR;
+    solution->radians_per_degree = P0;
+    solution->wave_number = W;
+    solution->field_scale = G0;
     // MMANA-GAL Basic normalizes gain to power supplied without energy recovery.
-    K9f = .016678 / supplied_power_w;
-    Q1 = AA;
+    solution->normalization = .016678 / supplied_power_w;
 
-    for (I1 = 1; I1 <= NA; I1++)
+    for (int i = 1; i <= NM; ++i)
     {
-        U3 = Q1 * P0;
-        V1 = -sin(U3);
-        V2 = cos(U3);
-        Q2 = ZA;
+        const auto medium = static_cast<std::size_t>(i);
+        const auto [real, imag] = FarField::complex_root(aT[medium], -aV[medium] / (2 * P * F * 8.85E-06));
+        const double denominator = real * real + imag * imag;
+        solution->media.push_back({aU[medium], aH[medium], real / denominator, -imag / denominator});
+    }
 
-        for (I2 = 1; I2 <= NZ; I2++)
+    solution->pulses.reserve(static_cast<std::size_t>(N));
+    for (int i = 1; i <= N; ++i)
+    {
+        const auto pulse = static_cast<std::size_t>(i);
+        const auto position = static_cast<std::size_t>(2 * storage->wi[pulse] - 1 + i);
+        const bool grounded = storage->connection(i, 1) == -storage->connection(i, 2);
+        FarField::Pulse source{storage->x[position], storage->y[position], storage->z[position],
+                               storage->cr[pulse], storage->ci[pulse], grounded, {}};
+
+        for (int end = 1; end <= 2; ++end)
         {
-            U4 = Q2 * P0;
-            R3 = cos(U4);
-            T3 = -sin(U4);
-            T1 = R3 * V2;
-            T2 = -R3 * V1;
-            R1 = -T3 * V2;
-            R2 = T3 * V1;
-            X1 = 0;
-            Y1 = 0;
-            Z1 = 0;
-            X2 = 0;
-            Y2 = 0;
-            Z2 = 0;
-
-            for (K = 1; K >= G; K -= 2)
-            {
-                const bool real_reflection = K < 0 && NM != 0;
-
-                for (I = 1; I <= N; I++)
-                {
-                    const bool grounded = storage->connection(I, 1) == -storage->connection(I, 2);
-
-                    if (K <= 0 && grounded)
-                        continue;
-
-                    const auto pulse = static_cast<std::size_t>(I);
-                    J = 2 * storage->wi[pulse] - 1 + I;
-                    const auto position = static_cast<std::size_t>(J);
-
-                    double phase;
-
-                    if (real_reflection)
-                    {
-                        // Find the specular point for the real-ground reflection.
-                        T4 = 100000;
-
-                        if (R3 != 0)
-                            T4 = -storage->z[position] * T3 / R3;
-
-                        B9 = T4 * V2 + storage->x[position];
-
-                        if (TB != 1)
-                        {
-                            B9 = B9 * B9 + POW(storage->y[position] - T4 * V1, 2);
-
-                            if (B9 > 0)
-                                B9 = sqrt(B9);
-                        }
-
-                        J2 = NM;
-
-                        for (J1 = NM; J1 >= 1; J1--)
-                        {
-                            if (B9 <= aU[static_cast<std::size_t>(J1)])
-                                J2 = J1;
-                        }
-
-                        const auto medium = static_cast<std::size_t>(J2);
-                        Z4 = aZ1[medium];
-                        Z5 = aZ2[medium];
-
-                        // Include the ground screen impedance in parallel.
-                        if (NR != 0 && !(B9 > aU[1]))
-                        {
-                            R = B9 + NR * RR;
-                            Z8 = W * R * log(R / (NR * RR)) / NR;
-                            S8 = -Z5 * Z8;
-                            S9 = Z4 * Z8;
-                            T8 = Z4;
-                            T9 = Z5 + Z8;
-                            D = T8 * T8 + T9 * T9;
-                            Z4 = (S8 * T8 + S9 * T9) / D;
-                            Z5 = (S9 * T8 - S8 * T9) / D;
-                        }
-
-                        Z6 = 1 - (Z4 * Z4 - Z5 * Z5) * T3 * T3;
-                        Z7 = -(2 * Z4 * Z5) * T3 * T3;
-                        S184();
-
-                        // Vertical reflection coefficient.
-                        S8 = R3 - (W6 * Z4 - W7 * Z5);
-                        S9 = -(W6 * Z5 + W7 * Z4);
-                        T8 = R3 + (W6 * Z4 - W7 * Z5);
-                        T9 = W6 * Z5 + W7 * Z4;
-                        D = T8 * T8 + T9 * T9;
-                        V8 = (S8 * T8 + S9 * T9) / D;
-                        V9 = (S9 * T8 - S8 * T9) / D;
-
-                        // Horizontal reflection coefficient.
-                        S8 = W6 - R3 * Z4;
-                        S9 = W7 - R3 * Z5;
-                        T8 = W6 + R3 * Z4;
-                        T9 = W7 + R3 * Z5;
-                        D = T8 * T8 + T9 * T9;
-                        H8 = (S8 * T8 + S9 * T9) / D - V8;
-                        H9 = (S9 * T8 - S8 * T9) / D - V9;
-
-                        phase = W * (storage->x[position] * R1 + storage->y[position] * R2 -
-                                     (storage->z[position] - 2 * aH[medium]) * R3);
-                    }
-                    else
-                    {
-                        phase = W * (storage->x[position] * R1 + storage->y[position] * R2 +
-                                     storage->z[position] * K * R3);
-                    }
-
-                    // Both ends share the pulse position, phase and reflection data.
-                    const double phase_cos = cos(phase);
-                    const double phase_sin = sin(phase);
-                    const double pulse_real = storage->cr[pulse];
-                    const double pulse_imag = storage->ci[pulse];
-                    const double rotated_real = phase_cos * pulse_real - phase_sin * pulse_imag;
-                    const double rotated_imag = phase_cos * pulse_imag + phase_sin * pulse_real;
-
-                    for (int end = 1; end <= 2; ++end)
-                    {
-                        const int connection = storage->connection(I, end);
-                        const auto wire = static_cast<std::size_t>(ABS(connection));
-                        F3 = SGN(connection) * W * aS[wire] / 2;
-
-                        if (grounded && F3 < 0)
-                            continue;
-
-                        B1 = F3 * rotated_real;
-                        B2 = F3 * rotated_imag;
-
-                        if (!real_reflection)
-                        {
-                            if (grounded)
-                            {
-                                Z1 = Z1 + 2 * B1 * aCG[wire];
-                                Z2 = Z2 + 2 * B2 * aCG[wire];
-                            }
-                            else
-                            {
-                                X1 = X1 + K * B1 * aCA[wire];
-                                X2 = X2 + K * B2 * aCA[wire];
-                                Y1 = Y1 + K * B1 * aCB[wire];
-                                Y2 = Y2 + K * B2 * aCB[wire];
-                                Z1 = Z1 + B1 * aCG[wire];
-                                Z2 = Z2 + B2 * aCG[wire];
-                            }
-
-                            continue;
-                        }
-
-                        W6 = B1 * V8 - B2 * V9;
-                        W7 = B1 * V9 + B2 * V8;
-                        D = aCA[wire] * V1 + aCB[wire] * V2;
-                        Z6 = D * (B1 * H8 - B2 * H9);
-                        Z7 = D * (B1 * H9 + B2 * H8);
-                        X1 = X1 - (aCA[wire] * W6 + V1 * Z6);
-                        X2 = X2 - (aCA[wire] * W7 + V1 * Z7);
-                        Y1 = Y1 - (aCB[wire] * W6 + V2 * Z6);
-                        Y2 = Y2 - (aCB[wire] * W7 + V2 * Z7);
-                        Z1 = Z1 + aCG[wire] * W6;
-                        Z2 = Z2 + aCG[wire] * W7;
-                    }
-                }
-            }
-
-            H2 = -(X1 * T1 + Y1 * T2 + Z1 * T3) * G0;
-            H1 = (X2 * T1 + Y2 * T2 + Z2 * T3) * G0;
-            X4 = -(X1 * V1 + Y1 * V2) * G0;
-            X3 = (X2 * V1 + Y2 * V2) * G0;
-
-            P1 = -999;
-            P2 = P1;
-            P3 = P1;
-            T1 = K9f * (H1 * H1 + H2 * H2);
-            T2 = K9f * (X3 * X3 + X4 * X4);
-            T3 = T1 + T2;
-
-            if (T1 > 1E-30)
-                P1 = 4.343 * log(T1);
-
-            if (T2 > 1E-30)
-                P2 = 4.343 * log(T2);
-
-            if (T3 > 1E-30)
-                P3 = 4.343 * log(T3);
-
-            if (far_samples)
-                far_samples->push_back({Q2, Q1, P1, P2, P3});
-            else
-                res.SetPtn(P1, P2, P3);
-
-            Q2 = Q2 + ZC;
+            const int connection = storage->connection(i, end);
+            const auto wire = static_cast<std::size_t>(ABS(connection));
+            source.ends[static_cast<std::size_t>(end - 1)] =
+                {SGN(connection) * W * aS[wire] / 2, aCA[wire], aCB[wire], aCG[wire]};
         }
 
-        Q1 = Q1 + AC;
+        solution->pulses.push_back(source);
     }
+
+    field = std::move(solution);
+}
+
+void MininecCalculation::S621(int count, double zenith, double zenith_step, double azimuth_step)
+{
+    std::vector<FarFieldDirection> directions;
+    directions.reserve(static_cast<std::size_t>(count));
+    double azimuth = 0;
+    for (int i = 0; i < count; ++i)
+    {
+        // Preserve repeated addition, including the 0.1-degree refinement.
+        directions.push_back({zenith, azimuth});
+        zenith += zenith_step;
+        azimuth += azimuth_step;
+    }
+
+    std::vector<FarField::Gain> gains(directions.size());
+    field->sample(directions, gains, pattern_stop);
+    // SetPtn tracks the first peak in sample order.
+    for (const auto& gain : gains)
+        res.SetPtn(gain[0], gain[1], gain[2]);
 }
 
 std::array<std::complex<double>, 3> MininecCalculation::S875(
     bool magnetic, double x_m, double y_m, double z_m, double power_w)
 {
     std::array<std::complex<double>, 3> sample{};
+    std::array<double, EMAX + 1> magnetic_field{};
     FVS = -1;
     O2 = power_w;
     F1 = sqrt(O2 / PWR);
@@ -1782,22 +1529,22 @@ std::array<std::complex<double>, 3> MininecCalculation::S875(
             switch (I)
             {
                 case 1:
-                    aH[3] = aKf[5][1] - aKf[5][2];
-                    aH[4] = aKf[6][1] - aKf[6][2];
-                    aH[5] = aKf[3][2] - aKf[3][1];
-                    aH[6] = aKf[4][2] - aKf[4][1];
+                    magnetic_field[3] = aKf[5][1] - aKf[5][2];
+                    magnetic_field[4] = aKf[6][1] - aKf[6][2];
+                    magnetic_field[5] = aKf[3][2] - aKf[3][1];
+                    magnetic_field[6] = aKf[4][2] - aKf[4][1];
                     break;
                 case 2:
-                    aH[1] = aKf[5][2] - aKf[5][1];
-                    aH[2] = aKf[6][2] - aKf[6][1];
-                    aH[5] = aH[5] - aKf[1][2] + aKf[1][1];
-                    aH[6] = aH[6] - aKf[2][2] + aKf[2][1];
+                    magnetic_field[1] = aKf[5][2] - aKf[5][1];
+                    magnetic_field[2] = aKf[6][2] - aKf[6][1];
+                    magnetic_field[5] = magnetic_field[5] - aKf[1][2] + aKf[1][1];
+                    magnetic_field[6] = magnetic_field[6] - aKf[2][2] + aKf[2][1];
                     break;
                 case 3:
-                    aH[1] = aH[1] - aKf[3][2] + aKf[3][1];
-                    aH[2] = aH[2] - aKf[4][2] + aKf[4][1];
-                    aH[3] = aH[3] + aKf[1][2] - aKf[1][1];
-                    aH[4] = aH[4] + aKf[2][2] - aKf[2][1];
+                    magnetic_field[1] = magnetic_field[1] - aKf[3][2] + aKf[3][1];
+                    magnetic_field[2] = magnetic_field[2] - aKf[4][2] + aKf[4][1];
+                    magnetic_field[3] = magnetic_field[3] + aKf[1][2] - aKf[1][1];
+                    magnetic_field[4] = magnetic_field[4] + aKf[2][2] - aKf[2][1];
                     break;
             }
 
@@ -1854,8 +1601,8 @@ std::array<std::complex<double>, 3> MininecCalculation::S875(
         for (std::size_t component = 0; component < sample.size(); ++component)
         {
             const auto slot = 2 * component + 1;
-            const double real = aH[slot];
-            const double imaginary = aH[slot + 1];
+            const double real = magnetic_field[slot];
+            const double imaginary = magnetic_field[slot + 1];
             S1 = 0;
 
             if (real || imaginary)
@@ -2475,81 +2222,31 @@ if (!SetWZ(ap, exeenv.log))
     return 1;
 }
 
-void MininecCalculation::CalCurrent(void)
+void MininecCalculation::CalCurrent(int pattern_step_deg, std::stop_token stop)
 {
-    S497();        // Calculate the currents
-//    Application->ProcessMessages();
+    S497();
+    pattern_stop = stop;
+    prepare_far_field();
+    if (pattern_step_deg == 1)
+        Print("FAR FIELD...");
 
-    Print( "FAR FIELD...");
-    res.PtnF = 1;
-    ZA = 0; ZC = 1; NZ = 91;        // Vertical
-    AA = 0; AC = 0; NA = 0;    // Horizontal
-    res.SetVert(90);        // Set up the vertical pattern at the horizontal peak
-    S621();                // Calculate the radiation pattern
+    res.PtnF = pattern_step_deg;
+    res.SetVert(90 / pattern_step_deg);
+    S621(91, 0, pattern_step_deg, 0);
+    res.SetVert(0);
+    S621(90, 270, pattern_step_deg, 0);
 
-    ZA = 270; ZC = 1; NZ = 90;        // Vertical
-    AA = 0; AC = 0; NA = 0;    // Horizontal
-    res.SetVert(0);        // Set up the vertical pattern at the horizontal peak
-    S621();                // Calculate the radiation pattern
+    const int peak = res.GetVMAX();
+    const int zenith = std::min(90, std::abs(peak - 90) + 1);
+    res.SetElv(90 - zenith);
+    S621(21, zenith, -0.1, 0);
 
-    int v = res.GetVMAX();        // Find the peak of the vertical pattern (0 to 180 degrees)
-    v = (v >= 90) ? v - 90 : 90 - v;
-    // Refine the takeoff angle
-    v++;
+    const double elevation = res.GetAdjElv(env.type == 0, exeenv.FixFreeAngle);
+    res.SetHori();
+    S621(360 / pattern_step_deg, std::abs(elevation - 90), 0, pattern_step_deg);
 
-    if( v >= 90 )
-        v = 90;
-    ZA = v; ZC = -0.1; NZ = 21;    // Vertical
-    AA = 0; AC = 0; NA = 0;            // Horizontal
-    res.SetElv(90 - v);        // Set up the fine-resolution vertical pattern
-    S621();                        // Calculate the radiation pattern
-
-    double vv = res.GetAdjElv(env.type == 0, exeenv.FixFreeAngle);    // Get the elevation angle for the calculation
-    vv = (vv >= 90) ? vv - 90 : 90 - vv;
-    ZA = double(vv); ZC = 0; NZ = 0;    // Vertical
-    AA = 0; AC = 1; NA = 360;        // Horizontal
-    res.SetHori();        // Set up the horizontal pattern at the vertical peak
-    S621();                // Calculate the radiation pattern
-
-    Print("No Fatal Error(s)");
-    res.CalcPtn(env.fbr);
-}
-
-void MininecCalculation::CalCurrentDR(void)
-{
-    S497();        // Calculate the currents
-//    Application->ProcessMessages();
-
-    res.PtnF = 2;
-    ZA = 0; ZC = 2; NZ = 91;        // Vertical
-    AA = 0; AC = 0; NA = 0;    // Horizontal
-    res.SetVert(45);        // Set up the vertical pattern at the horizontal peak
-    S621();                // Calculate the radiation pattern
-
-    ZA = 270; ZC = 2; NZ = 90;        // Vertical
-    AA = 0; AC = 0; NA = 0;    // Horizontal
-    res.SetVert(0);        // Set up the vertical pattern at the horizontal peak
-    S621();                // Calculate the radiation pattern
-
-    int v = res.GetVMAX();            // Find the peak of the vertical pattern
-    v = (v >= 90) ? v - 90 : 90 - v;
-    // Refine the takeoff angle
-    v++;
-
-    if( v >= 90 )
-        v = 90;
-    ZA = v; ZC = -0.1; NZ = 21;    // Vertical
-    AA = 0; AC = 0; NA = 0;        // Horizontal
-    res.SetElv(90 - v);            // Set up the fine-resolution vertical pattern
-    S621();                        // Calculate the radiation pattern
-
-    double vv = res.GetAdjElv(env.type == 0, exeenv.FixFreeAngle);    // Get the elevation angle for the calculation
-    vv = (vv >= 90) ? vv - 90 : 90 - vv;
-    ZA = double(vv); ZC = 0; NZ = 0;    // Vertical
-    AA = 0; AC = 2; NA = 360 / res.PtnF; // Horizontal
-    res.SetHori();        // Set up the horizontal pattern at the vertical peak
-    S621();                // Calculate the radiation pattern
-
+    if (pattern_step_deg == 1)
+        Print("No Fatal Error(s)");
     res.CalcPtn(env.fbr);
 }
 
@@ -2560,12 +2257,8 @@ int MininecCalculation::GetPlusMax(void)
 
 void MininecCalculation::CalcNewPtn(void)
 {
-    double vv = res.ElvHPtn;
-    vv = (vv >= 90) ? vv - 90 : 90 - vv;
-    ZA = double(vv); ZC = 0; NZ = 0;    // Vertical
-    AA = 0; AC = res.PtnF; NA = 360 / res.PtnF; // Horizontal
-    res.SetHori();        // Set up the horizontal pattern at the vertical peak
-    S621();                // Calculate the radiation pattern
+    res.SetHori();
+    S621(360 / res.PtnF, std::abs(static_cast<double>(res.ElvHPtn) - 90), 0, res.PtnF);
     res.ReCalcGain(env.fbr);
 }
 
@@ -2603,26 +2296,6 @@ std::array<double, 3> MininecCalculation::PulsePosition(int pulse)
     return {storage->x[static_cast<std::size_t>(segment)], storage->y[static_cast<std::size_t>(segment)], storage->z[static_cast<std::size_t>(segment)]};
 }
 
-FarFieldSample MininecCalculation::GetFarField(double zenith_deg, double azimuth_deg)
-{
-    require_solution();
-
-    if (!std::isfinite(zenith_deg) || !std::isfinite(azimuth_deg))
-        throw std::invalid_argument("Far-field angles must be finite");
-    FieldStateGuard guard(*this);
-    std::vector<FarFieldSample> samples;
-    samples.reserve(1);
-    far_samples = &samples;
-    ZA = zenith_deg; ZC = 0; NZ = 1;
-    AA = azimuth_deg; AC = 0; NA = 1;
-    S621();
-
-    if (samples.size() != 1 || !std::isfinite(samples.front().vertical_dbi) ||
-        !std::isfinite(samples.front().horizontal_dbi) || !std::isfinite(samples.front().total_dbi))
-        throw NumericalError("MININEC far field is not finite");
-
-    return samples.front();
-}
 
 std::array<std::complex<double>, 3> MininecCalculation::GetNearField(
     bool magnetic, double x_m, double y_m, double z_m, double power_w)
@@ -2632,7 +2305,6 @@ std::array<std::complex<double>, 3> MininecCalculation::GetNearField(
     if (!std::isfinite(x_m) || !std::isfinite(y_m) || !std::isfinite(z_m) ||
         !std::isfinite(power_w) || power_w < 0.0)
         throw std::invalid_argument("Near-field coordinates/power are invalid");
-    FieldStateGuard guard(*this);
     const auto sample = S875(magnetic, x_m, y_m, z_m, power_w);
 
     for (const auto& component : sample)

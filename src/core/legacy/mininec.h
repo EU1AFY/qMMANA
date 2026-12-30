@@ -3,6 +3,7 @@
 #pragma once
 
 #include "legacy.h"
+#include "far_field.h"
 #include "numerical_error.h"
 #include "result.h"
 
@@ -11,19 +12,10 @@
 #include <format>
 #include <memory>
 #include <utility>
-#include <vector>
+#include <stop_token>
 
 namespace qmmana::legacy
 {
-
-struct FarFieldSample
-{
-    double zenith_deg{};
-    double azimuth_deg{};
-    double vertical_dbi{};
-    double horizontal_dbi{};
-    double total_dbi{};
-};
 
 struct NecStorage;
 
@@ -41,8 +33,7 @@ public:
     // The adapter retains the solver lock across preparation, solve and sampling.
     int InitNEC(int maximum);
     int InitAntData(ANTDEF* antenna);
-    void CalCurrent();
-    void CalCurrentDR();
+    void CalCurrent(int pattern_step_deg, std::stop_token stop);
     int GetPlusMax();
     void CalcNewPtn();
 
@@ -51,13 +42,11 @@ public:
     std::complex<double> PulseCurrent(int pulse);
     int PulseWire(int pulse);
     std::array<double, 3> PulsePosition(int pulse);
-    FarFieldSample GetFarField(double zenith_deg, double azimuth_deg);
+    std::shared_ptr<const FarField> far_field() const { return field; }
     std::array<std::complex<double>, 3> GetNearField(
         bool magnetic, double x_m, double y_m, double z_m, double power_w);
 
 private:
-    struct FieldStateGuard;
-
     void require_solution();
     void require_pulse(int pulse);
 
@@ -81,18 +70,19 @@ private:
     void S102();
     void L113();
     void L135();
-    void S184();
     void S196();
     void S497();
     void S572();
     void S607();
-    void S621();
+    void prepare_far_field();
+    void S621(int count, double zenith, double zenith_step, double azimuth_step);
     std::array<std::complex<double>, 3> S875(
         bool magnetic, double x_m, double y_m, double z_m, double power_w);
     void S1299();
 
     std::unique_ptr<NecStorage> storage;
-    std::vector<FarFieldSample>* far_samples{};
+    std::shared_ptr<const FarField> field;
+    std::stop_token pattern_stop;
 
     unsigned int pmax{}; // Number of pulses in the calculation
     unsigned int IX1{};
@@ -113,7 +103,7 @@ private:
     int L{};
     int L1{}, L2{}, L3{}, L4{};
     int N{}, N1{}, N2{};
-    int NA{}, NL{}, NM{}, NS{}, NR{}, NW{}, NZ{};
+    int NL{}, NM{}, NS{}, NR{}, NW{};
     int Ei{};
     int F5i{};
     int MA{}, MP{}, MW{}, MM{}, ML{};
@@ -123,8 +113,7 @@ private:
     int P1i{}, P2i{}, P3i{}, P4i{};
 
     double A1{}, A3{}, A4{};
-    double AA{}, AC{};
-    double B{}, B1{}, B2{}, B9{};
+    double B{}, B1{};
     double C{}, C0{}, C1{}, C2{}, C3{}, C4{}, C5{}, C6{}, C7{}, C8{}, C9{};
     double CRd{}, CI{}, CO{}, CT{};
     double D{}, D0{}, D1{}, D2{};
@@ -134,36 +123,33 @@ private:
     double FVS{};
     double F1{}, F2{}, F3{}, F4{}, F5{}, F6{}, F7{}, F8{};
     double G0{};
-    double H1{}, H2{}, H8{}, H9{};
     double LI{}, LR{};
     double M{};
     double O2{};
     double P{}, P0{}, P1{}, P2{}, P3{};
     double PK{};
-    double Q1{}, Q2{};
     double PCT{}, PCTN{}, PWR{};
     double supplied_power_w{};
-    double R{}, R1{}, R2{}, R3{};
+    double R{};
     double RR{};
-    double S{}, S0{}, S1{}, S2{}, S3{}, S4{}, S8{}, S9{};
-    double X{}, X0{}, X1{}, X2{}, X3{}, X4{}, X5{};
+    double S{}, S0{}, S1{}, S2{}, S4{};
+    double X{}, X0{}, X1{}, X2{}, X3{}, X5{};
     double XX{};
-    double T{}, T1{}, T2{}, T3{}, T4{}, T5{}, T6{}, T7{}, T8{}, T9{};
+    double T{}, T1{}, T2{}, T3{}, T4{}, T5{}, T6{}, T7{};
     double U1{}, U2{}, U3{}, U4{}, U5{}, U6{}, U7{}, U8{};
-    double V0{}, V1{}, V2{}, V3{}, V8{}, V9{};
+    double V0{}, V1{}, V2{}, V3{};
     double VM{}, VP{};
-    double W{}, W0{}, W1{}, W2{}, W6{}, W7{};
+    double W{}, W0{}, W1{}, W2{};
     double Y0{}, Y1{}, Y2{}, Y3{}, Y5{};
     double YY{};
-    double Z0{}, Z1{}, Z2{}, Z3{}, Z4{}, Z5{}, Z6{}, Z7{}, Z8{};
-    double ZA{}, ZC{}, ZZ{};
+    double Z0{}, Z1{}, Z2{}, Z3{}, Z5{};
+    double ZZ{};
     double D3{};
     double SRM{};
     double A2{};
 
     double I1f{}, I2f{}, I3f{}, I6f{};
     double J1f{}, J2f{}, J3f{};
-    double K9f{};
 
     /*Array*/
     std::array<std::array<double, 3>, 7> aKf{};
@@ -187,8 +173,6 @@ private:
     std::array<double, EMAX + 1> aT{};
     std::array<double, EMAX + 1> aU{};
     std::array<double, EMAX + 1> aV{};
-    std::array<double, EMAX + 1> aZ1{};
-    std::array<double, EMAX + 1> aZ2{};
 };
 
 } // namespace qmmana::legacy

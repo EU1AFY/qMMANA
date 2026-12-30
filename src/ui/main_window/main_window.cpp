@@ -856,8 +856,10 @@ void MainWindow::start_pattern_3d_for_result()
             (!imported_result_ || !matches_saved_float(model_frequency, imported_result_->summary.frequency_mhz)))
             parameters.frequency_mhz = result_->frequency_mhz;
 
-        // The saved 2D cuts stay in place. The sampling job needs no manual cut.
-        parameters.horizontal_elevation_deg.reset();
+        // Imported results only have the saved cuts. Reconstruct their grid from the model.
+        parameters.far_field_solution = result_->far_field_solution;
+        if (!parameters.far_field_solution)
+            parameters.horizontal_elevation_deg.reset();
         if (const auto job = runner_.start(std::move(model), std::move(parameters), revision_))
         {
             pattern_3d_only_ = true;
@@ -1444,12 +1446,21 @@ void MainWindow::start_calculation(std::optional<FrequencySweepParameters> sweep
 
     try
     {
-        CalculationParameters sweep_calculation;
-        sweep_calculation.pattern_step_deg = 1;
-        sweep_calculation.fix_free_space_elevation = parameters_.fix_free_space_elevation;
-        const auto job = sweep ? runner_.start_sweep(document_.model, *sweep, std::move(sweep_calculation), revision_)
-                               : runner_.start(document_.model, pattern_mode_->currentIndex() == pattern_mode_3d
-                                   ? pattern_3d_parameters(document_.model.environment.type != 0) : parameters_, revision_);
+        std::optional<std::uint64_t> job;
+        if (sweep)
+        {
+            CalculationParameters sweep_calculation;
+            sweep_calculation.pattern_step_deg = 1;
+            sweep_calculation.fix_free_space_elevation = parameters_.fix_free_space_elevation;
+            job = runner_.start_sweep(document_.model, *sweep, std::move(sweep_calculation), revision_);
+        }
+        else
+        {
+            auto calculation = pattern_mode_->currentIndex() == pattern_mode_3d
+                ? pattern_3d_parameters(document_.model.environment.type != 0) : parameters_;
+            calculation.retain_far_field_solution = calculation.far_field.empty();
+            job = runner_.start(document_.model, std::move(calculation), revision_);
+        }
 
         if (!job)
         {
@@ -1600,6 +1611,7 @@ void MainWindow::poll_calculation()
         if (completion.result && !completion.result->far_field_dbi.empty())
         {
             result_->far_field_dbi = std::move(completion.result->far_field_dbi);
+            result_->far_field_solution.reset();
             const int ground = imported_result_ ? imported_result_->summary.environment_type : document_.model.environment.type;
             pattern_3d_->set_samples(result_->far_field_dbi, ground != 0);
             progress_->setValue(1);

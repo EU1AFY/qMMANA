@@ -17,6 +17,7 @@ add_executable(qmmana_core_tests
     core/wire_geometry/wire_geometry_test.cpp
 )
 target_link_libraries(qmmana_core_tests PRIVATE qmmana::core GTest::gtest_main)
+target_include_directories(qmmana_core_tests PRIVATE "${PROJECT_SOURCE_DIR}/core")
 qmmana_enable_warnings(qmmana_core_tests)
 gtest_discover_tests(qmmana_core_tests
     DISCOVERY_MODE PRE_TEST

@@ -25,8 +25,10 @@ struct CalculationCallbacks
 };
 
 // Synchronous MININEC. All access to the original solver is serialized.
-// Callbacks run on the calling thread. Do not wait for another calculation
-// from a callback. Exceptions from callbacks terminate the current calculation.
+// The model and parameters are captured before the first callback. Edits by a
+// callback affect subsequent calls only. Callbacks run on the calling thread.
+// Do not wait for another calculation from a callback. Exceptions from
+// callbacks terminate the current calculation.
 // Cancellation is checked between preparation, the matrix calculation and field
 // samples. A single matrix calculation is not interrupted; cancellation may wait.
 [[nodiscard]] CalculationResult calculate_antenna(

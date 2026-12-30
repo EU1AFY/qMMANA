@@ -511,12 +511,16 @@ TEST(MainWindow, AntennaViewStartsRotationFromAnyFixedProjection)
 TEST(MainWindow, BuildsAndRotatesThe3dRadiationPattern)
 {
     std::vector<std::vector<qmmana::FarFieldDirection>> grids;
+    std::vector<bool> reused_solution;
     qmmana::ui::MainWindow window([&](const qmmana::AntennaModel& model,
                                       const qmmana::CalculationParameters& parameters,
                                       const qmmana::CalculationCallbacks& callbacks)
     {
         grids.push_back(parameters.far_field);
-        return qmmana::calculate_antenna(model, parameters, callbacks);
+        auto result = qmmana::calculate_antenna(model, parameters, callbacks);
+        reused_solution.push_back(parameters.far_field_solution &&
+                                  parameters.far_field_solution == result.far_field_solution);
+        return result;
     });
     auto* const tabs = qobject_cast<QTabWidget*>(window.centralWidget());
     auto* const view = window.findChild<QWidget*>(QStringLiteral("radiationPattern3d"));
@@ -555,6 +559,7 @@ TEST(MainWindow, BuildsAndRotatesThe3dRadiationPattern)
         EXPECT_NE(button->defaultAction(), calculate);
     ASSERT_TRUE(wait_until_enabled(*calculate));
     ASSERT_EQ(grids.size(), 2U);
+    EXPECT_EQ(reused_solution, (std::vector<bool>{false, true}));
     ASSERT_EQ(grids[1].size(), 2664U);
     EXPECT_EQ(grids[1].back(), (qmmana::FarFieldDirection{180, 355}));
     EXPECT_EQ(summary->text(), summary_2d);
@@ -609,6 +614,7 @@ TEST(MainWindow, BuildsAndRotatesThe3dRadiationPattern)
     calculate->trigger();
     ASSERT_TRUE(wait_until_enabled(*calculate));
     ASSERT_EQ(grids.size(), 3U);
+    EXPECT_EQ(reused_solution, (std::vector<bool>{false, true, false}));
     ASSERT_EQ(grids.back().size(), 1368U);
     EXPECT_EQ(grids.back().back(), (qmmana::FarFieldDirection{90, 355}));
     EXPECT_TRUE(has_surface(render()));

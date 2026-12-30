@@ -19,6 +19,9 @@ add_library(qmmana_core STATIC
     legacy/geometry.cpp
     legacy/geometry_error.h
     legacy/numerical_error.h
+    legacy/far_field.h
+    legacy/far_field.cpp
+    legacy/far_field_tasks.h
     legacy/mininec.cpp
     legacy/result.cpp
     swr.cpp
