@@ -50,6 +50,17 @@ add_library(qmmana::core ALIAS qmmana_core)
 find_package(Threads REQUIRED)
 target_link_libraries(qmmana_core PUBLIC Threads::Threads)
 
+if(QMMANA_USE_AVX2 AND qmmana_x64 AND CMAKE_CXX_COMPILER_ID MATCHES "^(MSVC|GNU|Clang|AppleClang)$")
+    # Keep the CPU check and all other calculations at the baseline ISA.
+    target_sources(qmmana_core PRIVATE legacy/lu_row_avx2.cpp legacy/lu_row_avx2.h)
+    set_source_files_properties(legacy/mininec.cpp PROPERTIES COMPILE_DEFINITIONS QMMANA_USE_AVX2)
+    if(MSVC)
+        set_source_files_properties(legacy/lu_row_avx2.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX2;/fp:strict")
+    else()
+        set_source_files_properties(legacy/lu_row_avx2.cpp PROPERTIES COMPILE_OPTIONS "-mavx2;-ffp-contract=off")
+    endif()
+endif()
+
 if(QMMANA_USE_SLEEF)
     find_package(sleef 3.9 CONFIG REQUIRED
         HINTS "${PROJECT_SOURCE_DIR}/../build/deps/sleef-3.9.0-install")

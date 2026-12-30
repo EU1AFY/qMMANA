@@ -452,6 +452,29 @@ TEST(Solver, PreparationFailureDoesNotChangeTheNextValidResult)
     EXPECT_EQ(qmmana::calculate_antenna(model), first);
 }
 
+TEST(Solver, PreservesTheLastPulseCurrentAtExactAndMaximumMatrixCapacity)
+{
+    // Reference currents from the SSE2 solver at 1 V. The nine-pulse LU
+    // updates rows of lengths 8 down to 1, covering all four-column tails.
+    for (const auto& [pulses, expected] : std::array{
+             std::pair{1, std::complex{0.0035593794, -0.0078903446}},
+             std::pair{5, std::complex{0.0075910101, 0.0005388528}},
+             std::pair{9, std::complex{0.0045972234, 0.0006735919}}})
+    {
+        SCOPED_TRACE(pulses);
+        auto model = dipole(pulses + 1);
+        model.environment.pulse_limit = pulses;
+
+        const auto result = qmmana::calculate_antenna(model);
+
+        ASSERT_EQ(result.pulses.size(), static_cast<std::size_t>(pulses));
+        EXPECT_LE(std::abs(result.pulses.back().amperes - expected), 1.0e-7);
+
+        model.environment.pulse_limit = static_cast<int>(qmmana::max_pulses);
+        EXPECT_EQ(qmmana::calculate_antenna(model), result);
+    }
+}
+
 TEST(Solver, TwentyOneRequestedSegmentsRequireTwentyOnePulseSlots)
 {
     auto model = dipole(21);

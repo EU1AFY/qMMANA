@@ -37,10 +37,18 @@
 #include <initializer_list>
 #include <limits>
 #include <memory>
+#include <new>
 #include <stdexcept>
 #include <span>
 #include <utility>
 #include <vector>
+
+#ifdef QMMANA_USE_AVX2
+#include "lu_row_avx2.h"
+#ifdef _MSC_VER
+#include <intrin.h>
+#endif
+#endif
 
 #if defined(__SSE2__) || defined(_M_X64) || (defined(_M_IX86_FP) && _M_IX86_FP >= 2)
 #include <emmintrin.h>
@@ -108,11 +116,8 @@ struct NecStorage
           ef(x.size()), l(ef.size()), m(ef.size()),
           matrix_midpoints(x.size()),
           connections(checked_product(ci.size(), 3)), pi(ci.size()), wi(ci.size()), ei(ef.size()),
-          matrix_positions(ci.size()),
-          zr(checked_product(ci.size(), ci.size())), zi(zr.size())
+          matrix_positions(ci.size())
     {
-        // Check the combined matrix byte estimate independently of element counts.
-        (void)checked_product(zr.size(), 2 * sizeof(float));
     }
 
     int& connection(int pulse, int end) noexcept
@@ -796,8 +801,36 @@ static double matrix_norm(const NecStorage& matrix, unsigned int index)
     return re * re + im * im;
 }
 
+#ifdef QMMANA_USE_AVX2
+static bool supports_avx2() noexcept
+{
+#ifdef _MSC_VER
+    int registers[4]{};
+    __cpuid(registers, 0);
+
+    if (registers[0] < 7)
+        return false;
+
+    // Only read XCR0 with OSXSAVE enabled. Both XMM and YMM state must be saved.
+    __cpuidex(registers, 1, 0);
+    constexpr int osxsave_and_avx = (1 << 27) | (1 << 28);
+
+    if ((registers[2] & osxsave_and_avx) != osxsave_and_avx || (_xgetbv(0) & 6) != 6)
+        return false;
+
+    __cpuidex(registers, 7, 0);
+    return (registers[1] & (1 << 5)) != 0;
+#else
+    return __builtin_cpu_supports("avx2");
+#endif
+}
+#endif
+
 void MininecCalculation::factor_matrix()
 {
+#ifdef QMMANA_USE_AVX2
+    static const bool use_avx2 = supports_avx2();
+#endif
     const std::span matrix_real{storage->zr};
     const std::span matrix_imag{storage->zi};
     const auto update_row = [&](int row, int pivot, int first, int columns)
@@ -813,6 +846,13 @@ void MininecCalculation::factor_matrix()
         float* const row_imag = matrix_imag.data() + row_start;
         int column = 0;
 
+#ifdef QMMANA_USE_AVX2
+        if (use_avx2 && columns >= 4)
+        {
+            column = update_lu_row_avx2(row_real, row_imag, upper_real, upper_imag,
+                                         multiplier_re, multiplier_im, columns);
+        }
+#endif
 #ifdef QMMANA_MININEC_SSE2
         // Update two independent columns with the legacy double operations,
         // rounding each result back to float before the next pivot.
@@ -930,8 +970,8 @@ void MininecCalculation::factor_matrix()
 
 void MininecCalculation::S196(void)
 {
-    const std::span matrix_real{storage->zr};
-    const std::span matrix_imag{storage->zi};
+    auto& matrix_real = storage->zr;
+    auto& matrix_imag = storage->zi;
     const std::span current_real{storage->cr};
     const std::span current_imag{storage->ci};
     const std::span pivot{storage->pi};
@@ -947,6 +987,24 @@ void MininecCalculation::S196(void)
     if (solve_currents && FLG != 1)
     {
         Print("FILL MATRIX...");
+        check_matrix_stop(calculation_stop);
+
+        // GETREF uses one-based indices with stride N. Start each assembly
+        // with zero contributions, including entries later filled by symmetry.
+        const auto entries = checked_product(pulse_count + 1, pulse_count + 1);
+        (void)checked_product(entries, 2 * sizeof(float));
+
+        try
+        {
+            matrix_real.assign(entries, 0.0F);
+            check_matrix_stop(calculation_stop);
+            matrix_imag.assign(entries, 0.0F);
+        }
+        catch (const std::bad_alloc&)
+        {
+            throw SolverError(SolverErrorCode::insufficient_memory, "Could not allocate MININEC matrix");
+        }
+
         check_matrix_stop(calculation_stop);
 
         // The geometry already includes the corrections at connected wire ends.
@@ -966,14 +1024,6 @@ void MininecCalculation::S196(void)
             positions[pulse] = position;
             save_midpoint(static_cast<std::size_t>(position - 1));
             save_midpoint(static_cast<std::size_t>(position));
-        }
-
-        for (I = 1; I <= N; ++I)
-        {
-            check_matrix_stop(calculation_stop);
-            IX1 = GETREF(I, 1);
-            std::fill_n(matrix_real.begin() + static_cast<std::ptrdiff_t>(IX1), N, 0.0F);
-            std::fill_n(matrix_imag.begin() + static_cast<std::ptrdiff_t>(IX1), N, 0.0F);
         }
 
         constexpr int diagonals_per_block = 16;
@@ -2402,10 +2452,7 @@ int MininecCalculation::InitNEC(int maximum)
 
     try
     {
-        const auto capacity = static_cast<std::size_t>(maximum);
-        const auto count = capacity + 1;
-        (void)checked_product(checked_product(count, count), 2 * sizeof(float));
-        storage = std::make_unique<NecStorage>(capacity);
+        storage = std::make_unique<NecStorage>(static_cast<std::size_t>(maximum));
         return maximum;
     }
     catch (const std::bad_alloc&)
