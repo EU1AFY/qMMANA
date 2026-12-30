@@ -24,10 +24,20 @@ pending_validation. Архивная MMANA 1.77 не работает и иск�
 
 Регрессия по каталогу ANT
 
-CTest запускает baseline.BasicCatalog при BUILD_TESTING=ON. Нужен Python
-3.8 или новее. Тест запускает собранную консольную программу qMMANA с
-исходными моделями из ANT. Для проверки одного набора через CTest используйте
-из src команду ctest --preset tests-debug -R '^baseline[.]BasicCatalog$'.
+При BUILD_TESTING=ON CTest регистрирует baseline.BasicCatalog. Для сверки
+нужны Python 3.8 или новее, собранная CLI и полный каталог ANT рядом с src.
+Если ANT отсутствует, CTest отмечает проверку как пропущенную (код 77).
+Прямой запуск verify_basic_catalog.py по умолчанию требует каталог.
+Для запуска только этой проверки выполните из src:
+
+  ctest --preset tests-debug -R "^baseline[.]BasicCatalog$"
+
+Две проверки SolverFixtures используют отдельные копии трёх моделей из ANT
+в tests/fixtures/antennas. Заголовки и комментарии сохранены в UTF-8.
+
+  HF multibands/Ant+tuner/EU1TTvert160.maa  -> eu1ttvert160.maa
+  Match/GP14omega6,3m.maa                  -> gp14omega6_3m.maa
+  HF multibands/HF beams/G4ZU 14.maa       -> g4zu_14.maa
 
 В captured/mmana_gal_basic/3.5.3.82/2026-11-25/ сохранены исходные .mab,
 JSON с числом импульсов и журналы Basic для 721 модели (basic-results.zip),
@@ -52,8 +62,8 @@ verify_basic_catalog.py сверяет частоту, R, X, КСВ, усиле�
 - cases.json: 16 контрольных моделей, условия расчёта, диагностический
   случай V01 и сценарии повторяемости. Пути разрешаются относительно
   каталога этого JSON; общие defaults дополняются overrides случая.
-- ../fixtures/antennas/*.maa: исходные модели, составленные по контракту
-  LoadAntStrings/SaveAntStrings. Они не являются результатами оригинала.
+- ../fixtures/antennas/*.maa: три модели из ANT перечислены выше. Остальные
+  модели составлены по контракту LoadAntStrings/SaveAntStrings.
 - ../fixtures/invalid/zero_length_wire.maa: контролируемая ошибка геометрии
   для проверки последующего корректного расчёта; не бинарный некорректный файл.
 - baseline_profile.ini: явные значения legacy-настроек. Консольный порт

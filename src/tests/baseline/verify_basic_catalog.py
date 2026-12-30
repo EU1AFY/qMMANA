@@ -128,11 +128,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cli", type=Path, required=True)
     parser.add_argument("--antenna-root", type=Path, required=True)
+    parser.add_argument("--skip-missing-root", action="store_true",
+                        help="Return CTest skip code 77 if the external ANT directory is absent.")
     args = parser.parse_args()
     executable = args.cli.resolve()
     antenna_root = args.antenna_root.resolve()
     try:
         require(executable.is_file(), f"qMMANA CLI not found: {executable}")
+        if args.skip_missing_root and not antenna_root.exists():
+            print(f"Basic catalog skipped: external ANT directory not found: {antenna_root}")
+            return 77
         catalog = load_catalog(antenna_root)
     except (ValueError, KeyError, OSError, BadZipFile) as error:
         print(f"Basic catalog: {error}", file=sys.stderr)

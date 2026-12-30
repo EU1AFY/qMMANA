@@ -182,8 +182,8 @@ TEST(SolverFixtures, MatchesBasicReactanceForAntennasWithConductorLoss)
     };
     // MMANA-GAL Basic 3.5.3.82, at each model's saved frequency.
     constexpr std::array cases{
-        Reference{"../../../ANT/HF multibands/Ant+tuner/EU1TTvert160.maa", 107, -0.1334280968},
-        Reference{"../../../ANT/Match/GP14omega6,3m.maa", 233, -4.6650967598},
+        Reference{"antennas/eu1ttvert160.maa", 107, -0.1334280968},
+        Reference{"antennas/gp14omega6_3m.maa", 233, -4.6650967598},
     };
     for (const auto& reference : cases)
     {
@@ -199,7 +199,7 @@ TEST(SolverFixtures, MatchesBasicReactanceForAntennasWithConductorLoss)
 
 TEST(SolverFixtures, MatchesBasicAtTheQuadratureBoundaryForTaperedWires)
 {
-    const auto model = fixture_model("../../../ANT/HF multibands/HF beams/G4ZU 14.maa");
+    const auto model = fixture_model("antennas/g4zu_14.maa");
     const auto result = qmmana::calculate_antenna(model);
 
     ASSERT_EQ(result.pulses.size(), 244U);

@@ -143,17 +143,15 @@ core, io, cli, ui и baseline. Для UI нужен плагин Qt offscreen. �
 
 Модели ANT и контрольные расчёты
 
-Две проверки SolverFixtures и тест baseline.BasicCatalog читают исходные
-модели MMANA-GAL Basic из каталога ANT в корне репозитория, рядом с src.
-Если каталога нет, запустите остальные проверки из src. Для сборки без Qt
-замените gui-tests-debug на tests-debug:
-
-  ctest --preset gui-tests-debug -E "^(baseline[.]BasicCatalog|io[.]SolverFixtures[.]MatchesBasic)"
-
-Для полного прогона поместите каталог ANT с исходной структурой моделей
-и таблицами импедансов в корень репозитория и выполните из src:
+Три модели для двух проверок SolverFixtures входят в tests/fixtures/antennas.
+Из src запустите CTest (для сборки без Qt используйте tests-debug):
 
   ctest --preset gui-tests-debug
+
+Для полной сверки с MMANA-GAL Basic поместите каталог ANT с моделями и
+таблицами импедансов рядом с src. Если ANT отсутствует, CTest помечает
+baseline.BasicCatalog как пропущенный. Если ANT есть, проверяются все модели.
+Отсутствие отдельного файла или несовпадение контрольной суммы вызовет ошибку.
 
 Для проверки каталога на Release CLI отдельно от тестов Debug выполните
 следующие команды из src после сборки headless-release:
@@ -161,8 +159,7 @@ core, io, cli, ui и baseline. Для UI нужен плагин Qt offscreen. �
   ctest --preset gui-tests-debug -E "^baseline[.]BasicCatalog$"
   python -B tests/baseline/verify_basic_catalog.py --cli ../build/headless-release/bin/qmmana_cli.exe --antenna-root ../ANT
 
-Для Python можно указать внешний каталог через --antenna-root. Два теста
-SolverFixtures по-прежнему ищут файлы в ANT рядом с src. Скрипт сверяет
+Для Python можно указать внешний каталог через --antenna-root. Скрипт сверяет
 контрольные суммы входных файлов и сравнивает расчёты с сохранёнными данными
 Basic в четыре потока. Подробности и допуски описаны в tests/baseline/README.txt.
 

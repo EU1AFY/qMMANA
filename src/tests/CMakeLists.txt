@@ -76,10 +76,11 @@ add_test(
     NAME baseline.BasicCatalog
     COMMAND Python3::Interpreter -B "${CMAKE_CURRENT_SOURCE_DIR}/baseline/verify_basic_catalog.py"
         --cli "$<TARGET_FILE:${qmmana_baseline_cli}>"
-        --antenna-root "${PROJECT_SOURCE_DIR}/../ANT"
+        --antenna-root "${PROJECT_SOURCE_DIR}/../ANT" --skip-missing-root
 )
 set_tests_properties(baseline.BasicCatalog PROPERTIES
     LABELS "baseline"
+    SKIP_RETURN_CODE 77
     PROCESSORS 4
     TIMEOUT 900
 )

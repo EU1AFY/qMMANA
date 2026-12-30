@@ -77,7 +77,11 @@ jobs:
         run: |
           python src/tests/baseline/verify_stage4.py build/gui-release/bin/qmmana_cli.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python src/tests/baseline/verify_basic_catalog.py --cli build/gui-release/bin/qmmana_cli.exe --antenna-root ANT
+          if (Test-Path -LiteralPath ANT) {
+            python src/tests/baseline/verify_basic_catalog.py --cli build/gui-release/bin/qmmana_cli.exe --antenna-root ANT
+          } else {
+            Write-Host "::notice::Basic catalog skipped because the external ANT directory is absent."
+          }
       - name: Package Release
         shell: powershell
         run: |
