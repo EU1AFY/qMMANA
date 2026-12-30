@@ -476,7 +476,9 @@ CalculationResult solver_detail::calculate_antenna(const AntennaModel& input_mod
             }
 
             field = calculation.far_field();
-            if (parameters.retain_far_field_solution && parameters.far_field.empty())
+
+            // Snapshot the solved antenna before adding samples from this request.
+            if (parameters.retain_far_field_solution)
             {
                 output.far_field_solution = std::make_shared<FarFieldSolution>(FarFieldSolution{
                     std::move(model), parameters.fix_free_space_elevation, parameters.horizontal_elevation_deg, output, field});

@@ -821,6 +821,7 @@ CalculationParameters MainWindow::pattern_3d_parameters(bool above_ground_only) 
     constexpr int step = Pattern3dView::angular_step_deg;
     const int zenith_limit = above_ground_only ? 90 : 180;
     auto parameters = parameters_;
+    parameters.far_field_solution = far_field_solution_;
     parameters.far_field = make_far_field_grid({0, step, static_cast<std::size_t>(zenith_limit / step + 1)},
                                                {0, step, 360 / step});
     return parameters;
@@ -850,16 +851,18 @@ void MainWindow::start_pattern_3d_for_result()
         }
 
         auto parameters = pattern_3d_parameters(model.environment.type != 0);
+        parameters.retain_far_field_solution = true;
         const double model_frequency = parameters.frequency_mhz > 0 ? parameters.frequency_mhz
             : model.frequency_mhz > 0 ? model.frequency_mhz : 299.8;
+
         if (result_->frequency_mhz > 0 &&
             (!imported_result_ || !matches_saved_float(model_frequency, imported_result_->summary.frequency_mhz)))
             parameters.frequency_mhz = result_->frequency_mhz;
 
         // Imported results only have the saved cuts. Reconstruct their grid from the model.
-        parameters.far_field_solution = result_->far_field_solution;
-        if (!parameters.far_field_solution)
+        if (imported_result_ || !parameters.far_field_solution)
             parameters.horizontal_elevation_deg.reset();
+
         if (const auto job = runner_.start(std::move(model), std::move(parameters), revision_))
         {
             pattern_3d_only_ = true;
@@ -994,6 +997,7 @@ void MainWindow::inputs_changed(bool saved_in_maa)
 
 void MainWindow::show_result(CalculationResult result, std::optional<MabResult> imported)
 {
+    far_field_solution_ = std::move(result.far_field_solution);
     result_ = std::move(result);
     imported_result_ = std::move(imported);
     const auto& r = *result_;
@@ -1037,6 +1041,7 @@ void MainWindow::refresh_calculation_summary()
 
 void MainWindow::clear_result()
 {
+    far_field_solution_.reset();
     result_.reset();
     imported_result_.reset();
     save_result_action_->setEnabled(false);
@@ -1458,7 +1463,7 @@ void MainWindow::start_calculation(std::optional<FrequencySweepParameters> sweep
         {
             auto calculation = pattern_mode_->currentIndex() == pattern_mode_3d
                 ? pattern_3d_parameters(document_.model.environment.type != 0) : parameters_;
-            calculation.retain_far_field_solution = calculation.far_field.empty();
+            calculation.retain_far_field_solution = true;
             job = runner_.start(document_.model, std::move(calculation), revision_);
         }
 
@@ -1611,7 +1616,7 @@ void MainWindow::poll_calculation()
         if (completion.result && !completion.result->far_field_dbi.empty())
         {
             result_->far_field_dbi = std::move(completion.result->far_field_dbi);
-            result_->far_field_solution.reset();
+            far_field_solution_ = std::move(completion.result->far_field_solution);
             const int ground = imported_result_ ? imported_result_->summary.environment_type : document_.model.environment.type;
             pattern_3d_->set_samples(result_->far_field_dbi, ground != 0);
             progress_->setValue(1);

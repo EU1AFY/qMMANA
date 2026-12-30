@@ -78,6 +78,11 @@ void MainWindow::start_field_calculation()
         auto parameters = parameters_;
         parameters.near_field = sampling.near_field;
         parameters.far_field = sampling.far_field;
+        parameters.retain_far_field_solution = true;
+
+        if (!parameters.far_field.empty())
+            parameters.far_field_solution = far_field_solution_;
+
         const auto job = runner_.start(document_.model, std::move(parameters), revision_);
 
         if (!job)
@@ -106,6 +111,7 @@ void MainWindow::show_field_result(CalculationParameters sampling, CalculationRe
         return;
     }
 
+    far_field_solution_ = std::move(result.far_field_solution);
     field_result_.emplace(FieldExportResult{std::move(sampling), std::move(result)});
     refresh_field_summary();
     refresh_field_actions();

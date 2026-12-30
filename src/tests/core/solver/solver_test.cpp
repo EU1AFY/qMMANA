@@ -931,6 +931,34 @@ TEST(Solver, ReusesSolvedCurrentsForTheGridAndRejectsStaleSolutions)
     EXPECT_EQ(qmmana::calculate_antenna(model, grid), qmmana::calculate_antenna(model, fresh));
 }
 
+TEST(Solver, RetainsCurrentsFromASampledGridWithoutRetainingItsSamples)
+{
+    const auto model = dipole();
+    qmmana::CalculationParameters first;
+    first.retain_far_field_solution = true;
+    first.far_field = {{90, 0}, {45, 90}};
+    const auto solved = qmmana::calculate_antenna(model, first);
+    ASSERT_TRUE(solved.far_field_solution);
+
+    qmmana::CalculationParameters next;
+    next.far_field = {{60, 180}, {20, 45}, {90, 0}};
+    const auto direct = qmmana::calculate_antenna(model, next);
+    next.far_field_solution = solved.far_field_solution;
+    auto sampled = qmmana::calculate_antenna(model, next);
+
+    EXPECT_EQ(sampled.far_field_solution, solved.far_field_solution);
+    sampled.far_field_solution.reset();
+    EXPECT_EQ(sampled, direct);
+
+    // A changed frequency needs new currents, which can seed the next grid.
+    next.frequency_mhz = 14.3;
+    next.retain_far_field_solution = true;
+    const auto changed = qmmana::calculate_antenna(model, next);
+    ASSERT_TRUE(changed.far_field_solution);
+    EXPECT_NE(changed.far_field_solution, solved.far_field_solution);
+    EXPECT_DOUBLE_EQ(changed.frequency_mhz, next.frequency_mhz);
+}
+
 TEST(Solver, RetainsTheModelUsedToSolveWhenAnObserverChangesTheHeight)
 {
     auto model = dipole();

@@ -205,7 +205,8 @@ struct CalculationParameters
     std::optional<double> horizontal_elevation_deg;
     std::vector<FarFieldDirection> far_field;
     std::vector<NearFieldPoint> near_field;
-    // Opt in for a subsequent 3D request on the same solved model.
+    // Keep the solution independently of the requested samples. A later
+    // far-field grid can reuse it if the model and calculation settings match.
     bool retain_far_field_solution = false;
     std::shared_ptr<const FarFieldSolution> far_field_solution;
 
